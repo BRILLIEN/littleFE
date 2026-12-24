@@ -1,9 +1,16 @@
-# 在电脑上跑规则测试，不需要板子
-test: build/checkin_test
+# 在电脑上跑测试，不需要板子
+CFLAGS = -std=c11 -Wall -Wextra -Werror -O2 -g -fsanitize=address,undefined
+
+test: build/checkin_test build/face_test
 	./build/checkin_test
+	./build/face_test
 
 build/checkin_test: tests/checkin_test.c core/checkin.c core/checkin.h
 	mkdir -p build
-	$(CC) -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -Icore tests/checkin_test.c core/checkin.c -o $@
+	$(CC) $(CFLAGS) -Icore tests/checkin_test.c core/checkin.c -o $@
+
+build/face_test: tests/face_test.c face/cat_face.c face/cat_moods.c face/cat_face.h
+	mkdir -p build
+	$(CC) $(CFLAGS) -Iface tests/face_test.c face/cat_face.c face/cat_moods.c -lm -o $@
 
 .PHONY: test

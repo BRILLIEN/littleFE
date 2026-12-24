@@ -1,0 +1,14 @@
+#!/bin/sh
+# 生成 web/index.html（单个文件，双击即可打开）。需要 zig：pip install ziglang
+set -e
+cd "$(dirname "$0")/.."
+ZIG=${ZIG:-python3 -m ziglang}
+mkdir -p build
+$ZIG cc -target wasm32-wasi -mexec-model=reactor -O2 -s -Iface web/wasm.c face/cat_face.c face/cat_moods.c -o build/cat.wasm
+python3 - <<'P'
+import base64
+page = open("web/page.html", encoding="utf-8").read()
+code = base64.b64encode(open("build/cat.wasm", "rb").read()).decode()
+open("web/index.html", "w", encoding="utf-8").write(page.replace("@WASM@", code))
+P
+ls -l web/index.html

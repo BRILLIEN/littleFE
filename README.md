@@ -4,14 +4,16 @@
 
 硬件：微雪 ESP32-S3-Touch-AMOLED-1.75C（电池款）。注意不带 C 的 1.75 引脚不同，固件不通用。
 
-![整屏猫脸概念稿](docs/face-concept.png)
+![全部表情和预设毛色](docs/faces.png)
 
 ## 目录
 
 | 路径 | 内容 |
 |---|---|
 | `core/` | 每日打卡规则，纯 C，固件和模拟器共用 |
-| `tests/` | 规则测试 |
+| `face/` | 整屏猫脸：外貌、表情、动画，纯 C |
+| `web/index.html` | 捏脸网页，用浏览器直接打开 |
+| `tests/` | 测试 |
 | `docs/design.md` | 功能设计和待办 |
 
 ## 在 Linux 上运行测试
@@ -21,3 +23,9 @@ make test
 ```
 
 需要 `gcc` 和 `make`。
+
+改了 `face/` 之后重新生成网页：
+
+```bash
+pip install ziglang && ./web/build.sh
+```

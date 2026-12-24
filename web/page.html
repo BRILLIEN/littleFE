@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>littleFE 捏脸</title>
+<style>
+:root{--bg:#f4efe6;--card:#fffaf1;--ink:#33241a;--dim:#806b58;--line:#e2d6c3;--on:#b8622b;--onink:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#1b1714;--card:#27211c;--ink:#f1e6d8;--dim:#ab9a88;--line:#40362d;--on:#e0924f;--onink:#1b1714}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"PingFang SC","Noto Sans CJK SC","WenQuanYi Zen Hei",sans-serif}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 48px;display:grid;gap:24px;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:start}
+.stage{position:sticky;top:20px;text-align:center}
+.shell{width:min(100%,440px);margin:0 auto;padding:12px;border-radius:50%;background:#6f6a65}
+canvas{display:block;width:100%;border-radius:50%;touch-action:none;cursor:pointer}
+h1{font-size:22px;margin:0 0 12px}h2{font-size:16px;margin:0 0 10px}
+p{margin:10px 0 0;color:var(--dim);font-size:14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-size:14px;color:inherit;background:transparent;border:1px solid var(--line);border-radius:8px;padding:6px 11px;min-height:36px;cursor:pointer}
+button:hover{border-color:var(--on)}button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:var(--onink)}
+:focus-visible{outline:2px solid var(--on);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px 16px}
+label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}
+input[type=color]{width:44px;height:32px;padding:2px;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}
+.sl{margin-top:12px}.sl input{flex:1;max-width:240px;accent-color:var(--on)}
+.sl output{width:3em;text-align:right;font-variant-numeric:tabular-nums}
+textarea{width:100%;height:64px;margin:0 0 8px;font:12px/1.5 ui-monospace,monospace;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}.stage{position:static}.shell{max-width:330px}}
+</style>
+</head>
+<body>
+<main>
+<div class="stage">
+<h1>littleFE 捏脸</h1>
+<div class="shell"><canvas id="cv" width="466" height="466" aria-label="猫脸预览"></canvas></div>
+<p id="tip">移动指针它会看你。来回抚摸会开心，快速点它会疼。</p>
+</div>
+<div>
+<section><h2>毛色</h2><div class="chips" id="presets"></div></section>
+<section><h2>表情</h2><div class="chips" id="moods"></div></section>
+<section><h2>细节</h2><div class="grid" id="colors"></div>
+<div class="sl"><h2>花纹</h2><div class="chips" id="pattern"></div></div>
+<div id="sliders"></div></section>
+<section><h2>运动进度圈</h2><label class="sl"><span>进度</span><input type="range" id="ring" min="-1" max="100" value="-1"><output id="ringv">隐藏</output></label></section>
+<section><h2>外貌代码</h2><textarea id="code" aria-label="外貌代码" spellcheck="false"></textarea><div class="chips"><button id="copy">复制</button><button id="load">套用上面的代码</button></div><p id="msg" role="status">外貌会自动保存在这个浏览器里。</p></section>
+</div>
+</main>
+<script>
+const WASM="@WASM@";
+const CN={neutral:"平常",happy:"开心",sad:"难过",angry:"生气",surprised:"惊讶",sleepy:"困",asleep:"睡着",skeptical:"怀疑",curious:"好奇",love:"喜欢",dizzy:"头晕",ouch:"疼",catnip:"猫薄荷",pinkeye:"眼睛疼",nauseous:"恶心",sick:"生病",tired:"累",exhausted:"累坏了",annoyed:"不耐烦",furious:"火大",rage:"暴怒",swearing:"骂骂咧咧",indignant:"不服",belligerent:"挑衅",hurt:"委屈",disgusted:"嫌弃",suspicious:"警惕",cynical:"翻白眼",afraid:"害怕",nervous:"紧张",despondent:"沮丧",lonely:"孤单",gloomy:"低落",dull:"发呆",shy:"害羞",smug:"得意",bored:"无聊",shocked:"震惊",dismayed:"慌张",puzzled:"疑惑",amazed:"惊喜",cheeky:"调皮",content:"满足",comfy:"惬意",yes:"同意",no:"拒绝",workout:"运动中",urge:"催你运动",proud:"打卡完成"};
+const COLORS=["脸","头顶","下半脸","鼻子","线条","胡须","腮红","眼睛"];
+const $=id=>document.getElementById(id);
+(async()=>{
+const bin=Uint8Array.from(atob(WASM),c=>c.charCodeAt(0));
+const {instance}=await WebAssembly.instantiate(bin,{});
+const w=instance.exports;if(w._initialize)w._initialize();
+const str=p=>{const m=new Uint8Array(w.memory.buffer);let e=p;while(m[e])e++;return new TextDecoder().decode(m.slice(p,e))};
+const look=()=>new Uint32Array(w.memory.buffer,w.look_ptr(),12);
+const hex=v=>"#"+v.toString(16).padStart(6,"0");
+const valid=a=>Array.isArray(a)&&a.length===12&&a.every((v,i)=>Number.isInteger(v)&&v>=0&&v<=(i<8?0xFFFFFF:[2,115,130,3][i-8]));
+const key="littlefe-look-2";
+w.preset(0);
+try{const s=JSON.parse(localStorage.getItem(key));if(valid(s))look().set(s)}catch{}
+w.start((Math.random()*1e9|0)+1);
+let base=0,over=-1,until=0;
+const press=(box,i)=>[...box.children].forEach((b,k)=>b.setAttribute("aria-pressed",k===i));
+const btn=(box,text,fn)=>{const b=document.createElement("button");b.textContent=text;b.setAttribute("aria-pressed",false);b.onclick=fn;box.append(b)};
+const inputs=[];
+function sync(){const v=look();inputs.forEach((f,i)=>f&&f(v[i]));$("code").value=JSON.stringify([...v]);
+ let hit=-1;const now=[...v];for(let i=0;i<w.presets();i++){w.preset(i);if([...look()].every((x,k)=>x===now[k]))hit=i}look().set(now);press($("presets"),hit)}
+let queued=false;
+function changed(){sync();try{localStorage.setItem(key,JSON.stringify([...look()]))}catch{}
+ if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;w.apply()})}}
+for(let i=0;i<w.presets();i++)btn($("presets"),str(w.preset_name(i)),()=>{w.preset(i);changed()});
+for(let i=0;i<w.moods();i++)btn($("moods"),CN[str(w.mood_name(i))],()=>{base=i;over=-1;w.mood(i);press($("moods"),i)});
+press($("moods"),0);
+COLORS.forEach((n,i)=>{const l=document.createElement("label"),c=document.createElement("input");c.type="color";l.append(n,c);$("colors").append(l);
+ c.oninput=()=>{look()[i]=parseInt(c.value.slice(1),16);changed()};inputs[i]=v=>c.value=hex(v)});
+["无","虎斑","三花"].forEach((n,i)=>btn($("pattern"),n,()=>{look()[8]=i;changed()}));
+inputs[8]=v=>press($("pattern"),v);
+[["眼睛大小",80,115,"%"],["瞳孔大小",50,130,"%"],["每侧胡须",0,3,"根"]].forEach(([n,a,b,u],k)=>{const l=document.createElement("label"),r=document.createElement("input"),o=document.createElement("output"),s=document.createElement("span");
+ l.className="sl";s.textContent=n;r.type="range";r.min=a;r.max=b;l.append(s,r,o);$("sliders").append(l);r.oninput=()=>{look()[9+k]=+r.value;changed()};inputs[9+k]=v=>{r.value=v;o.textContent=v+u}});
+$("ring").oninput=e=>{const v=+e.target.value;w.ring(v/100);$("ringv").textContent=v<0?"隐藏":v+"%"};
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("code").value);$("msg").textContent="已复制。"}catch{$("code").select();$("msg").textContent="已选中，请按 Ctrl+C 复制。"}};
+$("load").onclick=()=>{let a;try{a=JSON.parse($("code").value)}catch{}if(!valid(a)){$("msg").textContent="这段代码不完整或数值超出范围，没有套用。";return}look().set(a);changed();$("msg").textContent="已套用。"};
+sync();
+const cv=$("cv"),ctx=cv.getContext("2d"),idx=n=>Object.keys(CN).indexOf(n);
+const react=(n,s)=>{over=idx(n);until=performance.now()+s*1000;w.mood(over)};
+let rub=0,lx=0,ly=0,taps=0,tapT=0;
+const at=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*2-1,(e.clientY-r.top)/r.height*2-1]};
+cv.onpointermove=e=>{const[x,y]=at(e);w.look_at(x,y,1.2);if(e.buttons||e.pointerType==="touch"){rub+=Math.hypot(x-lx,y-ly);if(rub>7){react("love",2.5);rub=0}else if(rub>2&&over!==idx("love"))react("happy",1)}lx=x;ly=y};
+cv.onpointerdown=e=>{[lx,ly]=at(e);rub=0;cv.setPointerCapture(e.pointerId)};
+cv.onpointerup=()=>{if(rub<.15){const t=performance.now();taps=t-tapT<900?taps+1:1;tapT=t;taps>7?react("rage",3):taps>4?react("angry",2.5):react("ouch",.5)}rub=0};
+let last=performance.now();
+const img=ctx.createImageData(466,466);
+function step(t){const dt=Math.min(.1,Math.max(0,(t-last)/1000));last=t;
+ if(over>=0&&performance.now()>until){over=-1;w.mood(base)}
+ if(w.frame(dt)){img.data.set(new Uint8ClampedArray(w.memory.buffer,w.pixels(),466*466*4));ctx.putImageData(img,0,0)}
+ requestAnimationFrame(step)}
+requestAnimationFrame(step);
+})();
+</script>
+</body>
+</html>
