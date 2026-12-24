@@ -1,0 +1,14 @@
+partdown 2
+part "猫脸" {
+  // 屏幕上显示的画面，只是示意
+  color "#8fd06a"
+  mass 0.1 g
+  bought
+  designation ""
+  sketch eye_plan on xy(15.1) {
+    right_eye = ellipse(11, 12.6, center: [9.5, 1]) - ellipse(5, 9.4, center: [9, 1])
+    eyes = right_eye + mirror(right_eye, across: y)
+  }
+  eyes = extrude(eye_plan, 0.05)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

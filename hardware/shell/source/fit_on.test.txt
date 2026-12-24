@@ -1,0 +1,44 @@
+{
+ "title": "撑开套上",
+ "format": "3.154",
+ "target": 2,
+ "body": "shell",
+ "inputs": [
+  "abs(shell.gap - 0.15) < 0.1"
+ ],
+ "partMaterial": "PETG",
+ "madeFor": {
+  "loads": "source=di6n7be2166136261;axis=z;parts=mhfh6,1,1 syq3g,1,1 vxbn6,1,1;mhfh6:contact=-30,30,-27.5,27.5 -25.8,32.3,-25.8,27.5 3.1,15.8,3.1,15.1;syq3g:contact=-30,30,-23.1,23.1 -25.8,32.3,-23.1,23.1 3.1,15.8,15.1,15.1;vxbn6:contact=-30,30,-15,15 -25.8,32.3,-5.3,7.3 3.1,15.8,15.1,15.1;abs(shell.gap - 0.15) < 0.1=true;#=1wksxy9",
+  "touches": "0=0.48;0:mhfh6=0.48;1=1;1:mhfh6=1",
+  "strength": "formed=",
+  "answer": "source=di6n7be2166136261;axis=z;solid=2103013180;strength=3731202599;up=[0,1,0];asked=1638549763;seconds=22",
+  "edges": "1tz4brb=x -1.5~1.5 -30~30 middle max0:-2.6 min1:2.6|strap_window concave [0,-1,0] from [-4.8,27.14,6.4] to [-2.6,29.71,10.8] 0t7z-m3x4-145-mb6i-@3kt8|strap_window concave [0,-1,0] from [2.6,27.14,6.4] to [4.8,29.71,10.8] 0t7z-s0yb-145-fmsd-@o2r7"
+ },
+ "partBox": [
+  [-29.99,-25.82,3.1],
+  [30,32.32,15.8]
+ ],
+ "partUp": [0,1,0],
+ "down": [0,0,0],
+ "seconds": 0,
+ "clamps": [
+  {
+   "name": "顶部中间",
+   "faces": [
+    "ring curved [-0.07,0.11,0.14] from [-29.99,-25.67,3.1] to [30,29.82,15.8] 0t7z-lpm3-52-@0zgw"
+   ],
+   "between": {
+    "x": [-1.5,1.5]
+   }
+  }
+ ],
+ "forces": [
+  {
+   "name": "往外掰",
+   "faces": [
+    "mouth_round curved [-0.41,-0.61,0.05] from [14,-25.82,3.1] to [15.52,-21.34,15.8] 0t7z-s0yb-53-vawa-@y7ab"
+   ],
+   "newtons": [3.45,0,0]
+  }
+ ]
+}

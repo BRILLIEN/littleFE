@@ -1,0 +1,12 @@
+partdown 2
+assembly "littleFE 猫耳外壳" {
+  use device = part("device.part")
+  use screen = part("screen.part")
+  use eyes = part("eyes.part")
+  use shell = part("shell.part")
+  frame stand = place(origin: [0, 0, 29], z: [0, -1, 0], x: [1, 0, 0])
+  joint upright = fixed(stand, device.seat, same_way: true)
+  joint screen_on = fixed(device.seat, screen.seat, same_way: true)
+  joint eyes_on = fixed(device.seat, eyes.seat, same_way: true)
+  joint worn = fixed(device.seat, shell.seat, same_way: true)
+}

@@ -1,0 +1,33 @@
+partdown 2
+part "微雪 1.75C 开发板" {
+  // 外形取自微雪官方 2D 图纸（2025-12-18），只用来核对配合，不打印
+  color "#b9bcc4"
+  mass 60 g
+  bought
+  designation "Waveshare ESP32-S3-Touch-AMOLED-1.75C"
+
+  // 铝壳侧面轮廓，z = 0 是背面
+  sketch profile on xz {
+    half = path([0, 0], line([18, 0]), spline([[21.16, 0.61], [23.22, 1.61], [24.7, 2.7]]), spline([[25.64, 3.54], [26.57, 4.95], [27.31, 6.92], [27.5, 8.6], [27.08, 11.08], [26.37, 12.62], [25.63, 13.65], [24.7, 14.5]]), line([24.48, 14.5]), line([24.48, 14.55]), line([23.18, 15.05]), line([0, 15.05]))
+  }
+  body = revolve(profile, axis: y)
+  // 右上大按键、右下小按键
+  frame big_seat = place(origin: [20.5, 17.2, 10], z: [0.766, 0.643, 0], x: [-0.643, 0.766, 0])
+  sketch big_plan on big_seat { key = slot(from: [-2.55, 0], to: [2.55, 0], width: 2.9) }
+  big_key = extrude(big_plan, 1.4)
+  frame small_seat = place(origin: [20.5, -17.2, 10], z: [0.766, -0.643, 0], x: [0.643, 0.766, 0])
+  sketch small_plan on small_seat { key = slot(from: [-0.8, 0], to: [0.8, 0], width: 2.9) }
+  small_key = extrude(small_plan, 1.4)
+  // 挂绳孔和麦克风孔
+  frame top_side = place(origin: [0, 27.6, 8.6], z: [0, 1, 0], x: [1, 0, 0])
+  sketch strap_plan on top_side { holes = repeat(circle(d: 1.8), at: [[-2.4, 0], [2.4, 0]]) }
+  strap_holes = cut(strap_plan, depth: 2)
+  frame mic_side = place(origin: [-12.8, 25.1, 10.9], z: [-0.454, 0.891, 0], x: [0, 0, 1])
+  sketch mic_plan on mic_side { port = circle(d: 1.6) }
+  mic_port = cut(mic_plan, depth: 3)
+  // USB 胶塞的位置
+  frame usb_side = place(origin: [-1, -27.6, 8.57], z: [0, -1, 0], x: [1, 0, 0])
+  sketch usb_plan on usb_side { plug = rect(18.5, 7.5, corner: 3.7) - rect(17.3, 6.3, corner: 3.1) }
+  usb_plug = cut(usb_plan, depth: 0.9)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

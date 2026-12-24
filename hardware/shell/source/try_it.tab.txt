@@ -1,0 +1,124 @@
+{
+ "title": "Try it",
+ "about": "正面朝下放，看前沿能不能护住屏幕",
+ "show": "world",
+ "format": "3.154",
+ "physics": 8,
+ "result": "simulated",
+ "place": "desk",
+ "design": {
+  "at": [
+   0,
+   -31,
+   0
+  ],
+  "turn": [
+   -90,
+   0,
+   0
+  ]
+ },
+ "props": {
+  "keys": {
+   "model": "keys",
+   "at": [
+    75,
+    85,
+    0
+   ]
+  },
+  "mug": {
+   "model": "mug",
+   "at": [
+    -120,
+    60,
+    0
+   ]
+  },
+  "coin": {
+   "model": "coin",
+   "at": [
+    55,
+    -45,
+    0
+   ]
+  }
+ },
+ "grips": {
+  "design": {
+   "kind": "edge",
+   "at": [
+    29,
+    -9,
+    29
+   ],
+   "from": [
+    1,
+    0,
+    0
+   ],
+   "thumb": [
+    0,
+    -1,
+    0
+   ]
+  }
+ },
+ "camera": {
+  "from": [
+   14,
+   48
+  ],
+  "at": [
+   0,
+   0,
+   8
+  ],
+  "span": 260
+ },
+ "scenes": [
+  {
+   "title": "正面朝下",
+   "seconds": 4,
+   "expect": [
+    "tilt of design over 80 deg"
+   ],
+   "inputs": [
+    "40 mm <= shell.xsize <= 80 mm"
+   ],
+   "steps": [
+    {
+     "t": 0.6,
+     "for": 1.6,
+     "carry": "design",
+     "to": [
+      0,
+      31,
+      "17"
+     ],
+     "turn": [
+      90,
+      0,
+      0
+     ],
+     "lift": 50,
+     "button": "翻过来放"
+    },
+    {
+     "t": 0.6,
+     "for": 2.2,
+     "camera": {
+      "from": [
+       10,
+       14
+      ],
+      "span": 170
+     }
+    }
+   ]
+  }
+ ],
+ "floor": {
+  "z": 0
+ }
+}

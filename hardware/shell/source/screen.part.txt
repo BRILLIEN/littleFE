@@ -1,0 +1,11 @@
+partdown 2
+part "屏幕" {
+  // 只是示意，和开发板是一体的
+  color "#17151d"
+  mass 0.1 g
+  bought
+  designation ""
+  sketch glass_plan on xy(15.05) { glass = circle(d: 46.2) }
+  glass = extrude(glass_plan, 0.05)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

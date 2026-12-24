@@ -15,6 +15,7 @@
 | `web/index.html` | 捏脸、时间快进和小屋网页，用浏览器直接打开 |
 | `web/art/` | 像素小屋的背景图，由 `tools/room.py` 生成（需要 Pillow） |
 | `tests/` | 测试 |
+| `hardware/shell/` | 猫耳外壳：打印文件、模型源文件和说明（试装版） |
 | `docs/design.md` | 功能设计和待办 |
 
 ## 在 Linux 上运行测试

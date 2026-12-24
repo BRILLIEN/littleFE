@@ -1,0 +1,66 @@
+partdown 2
+part "猫耳外壳" {
+  material "PETG"
+  color "#3a3742"
+  made by print(walls: 4, infill: 30, supports: false)
+  or made by print(walls: 4, infill: 30), material "PLA", warning "较脆，反复拆装容易裂；夏天放车里会变形"
+
+  param gap: length = 0.15 in 0..0.4 "与铝壳的间隙"
+  param ear_up: length = 0 in -1.5..2 "耳朵再高一点"
+  param mouth: length = 28 in 27..32 "底部开口宽度"
+  // 外圈和耳朵的背面在同一平面，直接贴打印床
+  // why: 后沿只收进约 1.7，再深的话掰开时按键窗口旁边会裂
+  let back_z = 3.1
+  // why: 耳朵正面低于右上大按键的窗口（7.2），按键不被挡
+  let ear_top = 7.1
+
+  // why: 按用户手绘的猫脸轮廓描出来的，脸侧直直往上收成耳朵，头顶微微鼓起
+  sketch ear_plan on xy(back_z) {
+    right_ear = path([6, 20], line([6, 25.9]), arc([19.6, 31.9 + ear_up], through: [13, 29.2 + ear_up / 2]), arc([26.1, 27.8 + ear_up], through: [23.97, 31.63 + ear_up]), arc([27.3, 15.5], through: [26.45, 21.6]), arc([25.5, 0], through: [27.4, 7.6]), line([20, 0]))
+    ears = right_ear + mirror(right_ear, across: y)
+  }
+  ears = extrude(ear_plan, ear_top - back_z)
+  ear_round = fillet(edges(ears.end, ears.sides), 2.2)
+
+  // why: 外圈最厚处约 2.4，前沿比玻璃高 0.75，正面朝下时屏幕不着地
+  sketch ring_plan on xz {
+    half = path([20, back_z], line([27.3, back_z]), arc([26.4, 15.8], through: [30, 9]), line([20, 15.8]))
+  }
+  ring = revolve(ring_plan, axis: y)
+
+  // 按官方轮廓挖出铝壳的位置，前后都收口，把板子抱住
+  sketch cavity_plan on xz {
+    half = path([0, 0], line([25.64 + gap, 0]), line([25.64 + gap, 3.54]), spline([[26.57 + gap, 4.95], [27.31 + gap, 6.92], [27.5 + gap, 8.6], [27.08 + gap, 11.08], [26.37 + gap, 12.62], [25.63 + gap, 13.65], [24.7 + gap, 14.5]]), line([24.7 + gap, 20]), line([0, 20]))
+  }
+  cavity = cut(cavity_plan, axis: y)
+
+  // why: 开口让外壳能撑开套上，也让出充电口和下方麦克风
+  sketch mouth_plan on xy(20) { opening = rect(mouth, 30, center: [0, -30]) }
+  opening = cut(mouth_plan, depth: 25)
+
+  mouth_round = fillet(edges(opening.walls, ring.sides), 1)
+
+  // 右上大按键
+  frame big_seat = place(origin: [26.81, 22.5, 10.1], z: [0.766, 0.643, 0], x: [-0.643, 0.766, 0])
+  sketch big_plan on big_seat { window = slot(from: [-3.2, 0], to: [3.2, 0], width: 5.8) }
+  big_window = cut(big_plan, depth: 14)
+  // 右下小按键
+  frame small_seat = place(origin: [26.81, -22.5, 10.1], z: [0.766, -0.643, 0], x: [0.643, 0.766, 0])
+  sketch small_plan on small_seat { window = slot(from: [-1.6, 0], to: [1.6, 0], width: 5.8) }
+  small_window = cut(small_plan, depth: 14)
+  // 喇叭
+  frame speaker_seat = place(origin: [35, 0, 10.8], z: [1, 0, 0], x: [0, 1, 0])
+  sketch speaker_plan on speaker_seat { window = slot(from: [-5, 0], to: [5, 0], width: 3.4) }
+  speaker_window = cut(speaker_plan, depth: 14)
+  // 上方麦克风
+  frame mic_seat = place(origin: [-15.9, 31.2, 11.1], z: [-0.454, 0.891, 0], x: [0.891, 0.454, 0])
+  sketch mic_plan on mic_seat { window = circle(d: 3.2) }
+  mic_window = cut(mic_plan, depth: 14)
+  // why: 挂绳直接穿铝壳自带的孔，外壳不承重，绳子还能防止外壳丢失
+  frame strap_seat = place(origin: [0, 35, 8.6], z: [0, 1, 0], x: [1, 0, 0])
+  sketch strap_plan on strap_seat { window = slot(from: [-2.6, 0], to: [2.6, 0], width: 4.4) }
+  strap_window = cut(strap_plan, depth: 14)
+
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(ring.bottom, at: [0, 0])
+}
