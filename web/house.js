@@ -147,7 +147,7 @@ const LOAFP = "M-70,-6C-83,-30-67,-62-34,-66C0,-71 40,-66 58,-44C73,-26 70,-4 56
 const rgbOf = v => [v >> 16 & 255, v >> 8 & 255, v & 255];
 const toward = (c, t, k) => c.map((v, i) => Math.round(v + (t[i] - v) * k));
 /* 每种心情用哪种眼睛：[画法, 瞳孔大小, 上眼皮盖几行, 倾斜, 头顶符号] */
-const EYES = { neutral: ["o", .68], happy: ["^"], sad: ["o", .74, 2, -1], angry: ["o", .4, 2, 1, "#"], surprised: ["o", .42, 0, 0, "!"], sleepy: ["o", .7, 5], asleep: ["u", 0, 0, 0, "z"], skeptical: ["o", .6, 3], curious: ["o", .82, 0, 0, "?"], love: ["h"], dizzy: ["@"], ouch: [">"], catnip: ["*", .86], pinkeye: ["w"], nauseous: ["@"], sick: ["o", .7, 4, -1], tired: ["o", .7, 4, -1], exhausted: ["-"], annoyed: ["o", .5, 4], furious: ["o", .34, 3, 1, "#"], rage: ["o", .24, 3, 1, "#"], swearing: [">", 0, 0, 0, "#"], indignant: ["o", .55, 2, 1], belligerent: ["o", .45, 3, 1], hurt: ["o", .84, 1, -1], disgusted: ["o", .5, 5], suspicious: ["o", .5, 5], cynical: ["o", .5, 4], afraid: ["o", .3], nervous: ["o", .4], despondent: ["."], lonely: ["o", .84, 1, -1], gloomy: ["o", .65, 5], dull: ["."], shy: ["o", .84, 1, -1], smug: ["o", .68, 4], bored: ["o", .6, 4], shocked: ["o", .2, 0, 0, "!"], dismayed: ["."], puzzled: ["o", .62, 0, 0, "?"], amazed: ["*", .86], cheeky: ["w"], content: ["^"], comfy: ["-"], yes: ["o", .76], no: ["-"], workout: ["*", .84], urge: ["o", .5, 3, 1, "!"], proud: ["^"] };
+const EYES = { neutral: ["o", .68], happy: ["^"], sad: ["o", .74, 2, -1], angry: ["o", .4, 2, 1, "#"], surprised: ["o", .3, 0, 0, "!"], sleepy: ["o", .7, 5], asleep: ["u", 0, 0, 0, "z"], skeptical: ["o", .6, 3], curious: ["o", .82, 0, 0, "?"], love: ["h"], dizzy: ["@"], ouch: [">"], catnip: ["*", .86], pinkeye: ["w"], nauseous: ["@"], sick: ["o", .7, 4, -1], tired: ["o", .7, 4, -1], exhausted: ["-"], annoyed: ["o", .5, 4], furious: ["o", .34, 3, 1, "#"], rage: ["o", .24, 3, 1, "#"], swearing: [">", 0, 0, 0, "#"], indignant: ["o", .55, 2, 1], belligerent: ["o", .45, 3, 1], hurt: ["o", .84, 1, -1], disgusted: ["o", .5, 5], suspicious: ["o", .5, 5], cynical: ["o", .5, 4], afraid: ["o", .3], nervous: ["o", .4], despondent: ["."], lonely: ["o", .84, 1, -1], gloomy: ["o", .65, 5], dull: ["."], shy: ["o", .84, 1, -1], smug: ["o", .68, 4], bored: ["o", .6, 4], shocked: ["o", .2, 0, 0, "!"], dismayed: ["."], puzzled: ["o", .62, 0, 0, "?"], amazed: ["*", .86], cheeky: ["w"], content: ["^"], comfy: ["-"], yes: ["o", .76], no: ["-"], workout: ["*", .84], urge: ["o", .5, 3, 1, "!"], proud: ["^"] };
 const GLYPH = {
   "^": ["..ccc..", ".c...c.", "c.....c"], u: ["c.....c", ".c...c.", "..ccc.."], "-": ["ccccccc"], ".": [".cc.", "cccc", "cccc", ".cc."],
   h: ["hh.hh", "hhhhh", "hhhhh", ".hhh.", "..h.."], "@": [".cccc..", "c....c.", "c.cc..c", "c.c.c.c", "c.....c", ".ccccc."],
@@ -253,7 +253,7 @@ function catSprite(cat, v, t) {
   const stamp = (rows, x, y, c) => rows.forEach((r, j) => [...r].forEach((k, i) => k !== "." && set(x + i, y + j, k === "c" ? c : rgbOf(parseInt(INK[k].slice(1), 16)))));
   const line = solid || cl[0] + cl[1] + cl[2] > 400 ? [240, 228, 200] : cl, [hx, hy] = at(...H);
   if (!back) {
-    const m = EYES[v.mood] || EYES.neutral, iris = rgbOf(look[7]), [gx, gy] = v.gaze || [0, 0], EW = 9, EH = 11;
+    const m = EYES[v.mood] || EYES.neutral, iris = rgbOf(look[7]), [gx, gy] = v.gaze || [0, 0], wow = v.mood === "shocked" || v.mood === "surprised", EW = wow ? 10 : 9, EH = wow ? 12 : 11; /* 震惊：眼睛瞪大，瞳孔缩成一个圆点，和板子上一样 */
     [-1, 1].forEach(s => {
       const [ex, ey] = at(H[0] + s * 26, H[1] + 10); let kind = m[0];
       if (kind === "w") kind = s < 0 ? "o" : "^";
@@ -263,17 +263,19 @@ function catSprite(cat, v, t) {
       for (let j = 0; j < EH; j++) for (let i = 0; i < EW; i++) {
         const x = (i + .5 - EW / 2) / (EW / 2), y = (j + .5 - EH / 2) / (EH / 2);
         if (x * x + y * y > 1.04 || j < lid + (tilt ? Math.max(0, tilt * -s * (i - 4)) * .6 : 0)) continue;
+        const dx = Math.abs(i - px - 4.5), dy = Math.abs(j - py - 5.5);
         let c = kind === "h" ? [255, 255, 255] : y < -.45 ? toward(iris, [20, 40, 40], .42) : y > .5 ? toward(iris, [255, 255, 220], .5) : iris;
         const u = (i - px + .5 - EW / 2) / (EW / 2), w = (j - py + .5 - EH / 2) / (EH / 2), wide = pr < .45 && tilt ? pr * .75 : pr;
-        if (pr && (u / wide) ** 2 + (w / (tilt && pr < .45 ? .74 : Math.min(.86, pr * 1.08))) ** 2 <= 1.05) c = [18, 16, 23];
-        set(ex - 4 + i, ey - 5 + j, c);
+        if (wow) c = (v.mood === "shocked" ? dx < 1 && dy < 1 : dx < 2 && dy < 2 && dx + dy < 3) ? [18, 16, 23] : iris;
+        else if (pr && (u / wide) ** 2 + (w / (tilt && pr < .45 ? .74 : Math.min(.86, pr * 1.08))) ** 2 <= 1.05) c = [18, 16, 23];
+        set((wow ? ex - (s < 0 ? 6 : 3) : ex - 4) + i, ey - (EH >> 1) + j, c);
       }
       if (kind === "h") stamp(GLYPH.h, ex - 2, ey - 2, line);
-      else { const wx = ex - 2 + px, wy = ey - 5 + Math.max(2, lid + 1) + py; set(wx, wy, [255, 255, 255]); if (pr > .45) { set(wx + 1, wy, [255, 255, 255]); set(wx, wy + 1, [255, 255, 255]); set(wx + 1, wy + 1, [255, 255, 255]); } if (kind === "*") { set(wx - 1, wy, [255, 255, 255]); set(wx, wy - 1, [255, 255, 255]); } if (pr > .6) set(ex + 2 + px, ey + 2 + py, [255, 255, 255]); }
+      else { const wx = wow ? ex + (s < 0 ? -3 : 0) + px : ex - 2 + px, wy = wow ? ey - 2 + py : ey - 5 + Math.max(2, lid + 1) + py; if (v.mood !== "shocked") set(wx, wy, [255, 255, 255]); if (wow && v.mood !== "shocked") set(wx + 1, wy, [255, 255, 255]); if (pr > .45) { set(wx + 1, wy, [255, 255, 255]); set(wx, wy + 1, [255, 255, 255]); set(wx + 1, wy + 1, [255, 255, 255]); } if (kind === "*") { set(wx - 1, wy, [255, 255, 255]); set(wx, wy - 1, [255, 255, 255]); } if (pr > .6) set(ex + 2 + px, ey + 2 + py, [255, 255, 255]); }
     });
     if (solid) [[0, -6], [0, -5], [-1, -4], [0, -4], [1, -4], [-1, -3], [0, -3], [1, -3], [0, -2]].forEach(([x, y]) => set(hx + x, hy + y - 1, cap));
     const nose = rgbOf(look[3]); set(hx, hy + 7, nose); set(hx + 1, hy + 7, nose);
-    if (["happy", "love", "proud", "surprised", "shocked", "workout"].includes(v.mood)) { set(hx, hy + 9, [196, 74, 74]); set(hx + 1, hy + 9, [196, 74, 74]); }
+    if (["happy", "love", "proud", "surprised", "shocked", "workout"].includes(v.mood)) { set(hx, hy + 9, [196, 74, 74]); set(hx + 1, hy + 9, [196, 74, 74]); if (v.mood === "shocked") { set(hx, hy + 10, [240, 128, 120]); set(hx + 1, hy + 10, [240, 128, 120]); } }
     else [0, 1].forEach(x => set(hx + x, hy + 9, toward(line, fur, .2))); /* 嘴只有两个像素 */
     if (["happy", "love", "proud", "shy", "comfy", "content", "amazed"].includes(v.mood)) for (const s of [-1, 1]) for (let i = 0; i < 3; i++) set(hx + s * 10 + i - 1, hy + 9, rgbOf(look[6]));
   }
