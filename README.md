@@ -12,7 +12,7 @@
 |---|---|
 | `core/` | 每日打卡规则、猫的自主行为和成长，纯 C，固件和网页共用 |
 | `face/` | 整屏猫脸：外貌、表情、动画，纯 C |
-| `web/index.html` | 捏脸和时间快进网页，用浏览器直接打开 |
+| `web/index.html` | 捏脸、时间快进和小屋网页，用浏览器直接打开 |
 | `tests/` | 测试 |
 | `docs/design.md` | 功能设计和待办 |
 
@@ -22,9 +22,9 @@
 make test
 ```
 
-需要 `gcc` 和 `make`。
+需要 `gcc` 和 `make`。小屋玩法的测试是 `make test-web`，需要 `node`。
 
-改了 `face/` 之后重新生成网页：
+改了 `face/`、`core/` 或 `web/` 之后重新生成网页：
 
 ```bash
 pip install ziglang && ./web/build.sh

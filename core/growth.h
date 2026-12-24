@@ -23,7 +23,7 @@ extern const gift_t gift_list[GIFTS];
 
 typedef struct {
     uint32_t version, rng;
-    int32_t today, stroke_day;
+    int32_t today, stroke_day, play_day;
     uint32_t points;
     uint16_t total, best_streak;
     uint16_t unlocked;       /* 位图 */
@@ -40,6 +40,7 @@ void growth_init(growth_t *g, int32_t day, uint32_t seed);
 grow_event_t growth_update(growth_t *g, const checkin_t *c, bool awake);
 void growth_stroke(growth_t *g, int32_t day); /* 每天前 3 次抚摸各加 1 分 */
 
+bool growth_play(growth_t *g, int32_t day);   /* 每天第一次陪它玩加 3 分，加了返回 true */
 int growth_level(const growth_t *g);           /* 1..LEVELS */
 uint32_t growth_level_at(int level);          /* 到这一级需要的成长值 */
 bool growth_feature(const growth_t *g, int feature); /* 固件打开某个功能前问这里 */

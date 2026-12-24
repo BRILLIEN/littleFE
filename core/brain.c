@@ -238,6 +238,12 @@ void brain_poke(brain_t *b)
     if (b->annoy < 4) b->say = SAY_OUCH, react(b, CAT_OUCH, 1);
     else b->say = SAY_GROWL, react(b, b->annoy < 7 ? CAT_ANGRY : b->annoy < 10 ? CAT_FURIOUS : CAT_RAGE, 4);
 }
+void brain_play(brain_t *b)
+{
+    if (!touched(b)) return;
+    b->fun = clamp01(b->fun + 0.08f), b->love = clamp01(b->love + 0.04f), b->energy = clamp01(b->energy - 0.01f), b->annoy = 0;
+    if (b->strokes < UINT16_MAX) b->strokes++; /* 陪玩和抚摸一样让它更黏人 */
+}
 void brain_steps(brain_t *b, checkin_t *c, uint32_t n)
 {
     ck_steps(c, n);

@@ -1,6 +1,10 @@
 # 在电脑上跑测试，不需要板子
 CFLAGS = -std=c11 -Wall -Wextra -Werror -O2 -g -fsanitize=address,undefined
 
+# 小屋的玩法测试，需要 node
+test-web:
+	node tests/house_test.js
+
 test: build/checkin_test build/growth_test build/brain_test build/face_test
 	./build/checkin_test
 	./build/growth_test

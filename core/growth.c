@@ -28,7 +28,7 @@ static uint32_t rnd(growth_t *g, uint32_t n)
 void growth_init(growth_t *g, int32_t day, uint32_t seed)
 {
     memset(g, 0, sizeof *g);
-    g->version = GROWTH_VERSION, g->today = day, g->stroke_day = day, g->rng = seed ? seed : 1, g->level = 1;
+    g->version = GROWTH_VERSION, g->today = day, g->stroke_day = day, g->play_day = day - 1, g->rng = seed ? seed : 1, g->level = 1;
 }
 
 uint32_t growth_level_at(int l) { return l >= 2 && l <= LEVELS ? features[l - 2].points : 0; }
@@ -56,6 +56,13 @@ void growth_stroke(growth_t *g, int32_t day)
 {
     if (day != g->stroke_day) g->stroke_day = day, g->strokes = 0;
     if (g->strokes < 3) g->strokes++, g->points++;
+}
+
+bool growth_play(growth_t *g, int32_t day)
+{
+    if (day <= g->play_day) return false;
+    g->play_day = day, g->points += 3;
+    return true;
 }
 
 /* 走得越多越容易拿到好东西：6000 步时 稀有 20%、传说 3%；12000 步以上 稀有 45%、传说 15% */

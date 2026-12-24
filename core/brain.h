@@ -68,6 +68,7 @@ brain_say_t brain_say(brain_t *b); /* 取走一次性的动静 */
 
 void brain_stroke(brain_t *b);
 void brain_poke(brain_t *b);
+void brain_play(brain_t *b);                       /* 陪它玩时，每抓到一次玩具调用一次 */
 void brain_steps(brain_t *b, checkin_t *c, uint32_t n);
 void brain_workout(brain_t *b, int kind);          /* 开始某项运动；-1 结束 */
 void brain_exercise(brain_t *b, checkin_t *c, int kind, uint16_t amount);

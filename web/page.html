@@ -38,15 +38,19 @@ h3{font-size:14px;margin:16px 0 8px;font-weight:600}
 #feats{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))!important}#feats small{display:block}
 #gifts,#feats{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;font-size:13px;text-align:center}#gifts span,#feats span{border:1px dashed var(--line);border-radius:6px;padding:6px 2px;color:var(--dim)}
 #gifts .g,#feats .g{border-style:solid;color:var(--ink)}#gifts .t1{border-color:#4a7598}#gifts .t2{border-color:#c8961e;border-width:2px;padding:5px 1px}
+#house{max-width:1080px;margin:20px auto 0;padding:0 16px}#house[hidden]{display:none}#house canvas{border-radius:12px;cursor:default}#house.wand canvas{cursor:none}#hs{font-size:16px;color:var(--ink);margin:0;flex:1 1 200px}
+.stage .chips{justify-content:center;margin-top:12px}
 @media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}.stage{position:static}.shell{max-width:330px}}
 </style>
 </head>
 <body>
+<div id="house" hidden><canvas id="hc" width="960" height="540" aria-label="猫的小屋"></canvas><div class="row"><p id="hs" role="status"></p><button id="wand" aria-pressed="false">拿起逗猫棒</button><button id="home">接它回板子</button></div></div>
 <main>
 <div class="stage">
 <h1>littleFE 捏脸</h1>
 <div class="shell"><canvas id="cv" width="466" height="466" aria-label="猫脸预览"></canvas></div>
 <p id="tip">移动指针它会看你。按住来回抚摸会开心，点它会疼。</p>
+<div class="chips"><button id="goout">让它去小屋</button></div>
 </div>
 <div>
 <section><h2>过日子</h2>
@@ -74,6 +78,9 @@ h3{font-size:14px;margin:16px 0 8px;font-weight:600}
 <section><h2>外貌代码</h2><textarea id="code" aria-label="外貌代码" spellcheck="false"></textarea><div class="chips"><button id="copy">复制</button><button id="load">套用上面的代码</button></div><p id="msg" role="status">外貌会自动保存在这个浏览器里。</p></section>
 </div>
 </main>
+<script>
+/*@HOUSE@*/
+</script>
 <script>
 const WASM="@WASM@";
 const CN={neutral:"平常",happy:"开心",sad:"难过",angry:"生气",surprised:"惊讶",sleepy:"困",asleep:"睡着",skeptical:"怀疑",curious:"好奇",love:"喜欢",dizzy:"头晕",ouch:"疼",catnip:"猫薄荷",pinkeye:"眼睛疼",nauseous:"恶心",sick:"生病",tired:"累",exhausted:"累坏了",annoyed:"不耐烦",furious:"火大",rage:"暴怒",swearing:"骂骂咧咧",indignant:"不服",belligerent:"挑衅",hurt:"委屈",disgusted:"嫌弃",suspicious:"警惕",cynical:"翻白眼",afraid:"害怕",nervous:"紧张",despondent:"沮丧",lonely:"孤单",gloomy:"低落",dull:"发呆",shy:"害羞",smug:"得意",bored:"无聊",shocked:"震惊",dismayed:"慌张",puzzled:"疑惑",amazed:"惊喜",cheeky:"调皮",content:"满足",comfy:"惬意",yes:"同意",no:"拒绝",workout:"运动中",urge:"催你运动",proud:"打卡完成"};
@@ -115,13 +122,15 @@ $("ring").oninput=e=>{const v=+e.target.value;if(manual)w.ring(v/100);$("ringv")
 $("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("code").value);$("msg").textContent="已复制。"}catch{$("code").select();$("msg").textContent="已选中，请按 Ctrl+C 复制。"}};
 $("load").onclick=()=>{let a;try{a=JSON.parse($("code").value)}catch{}if(!valid(a)){$("msg").textContent="这段代码不完整或数值超出范围，没有套用。";return}look().set(a);const n=strip();changed();$("msg").textContent=n?"已套用，还没解锁的配饰或花纹先去掉了。":"已套用。"};
 strip();
-const cv=$("cv"),ctx=cv.getContext("2d"),idx=n=>Object.keys(CN).indexOf(n);
+const cv=$("cv"),ctx=cv.getContext("2d"),fc=document.createElement("canvas"),fx=fc.getContext("2d");fc.width=fc.height=466;
+const hs=makeHouse(),hc=$("hc"),hx=hc.getContext("2d");let mx=480,my=300,rubH=0,houseOn=false;
+const idx=n=>Object.keys(CN).indexOf(n);
 const react=(n,s)=>{if(!manual)return;over=idx(n);until=performance.now()+s*1000;w.mood(over)};
 let rub=0,lx=0,ly=0,taps=0,tapT=0;
 const at=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*2-1,(e.clientY-r.top)/r.height*2-1]};
-cv.onpointermove=e=>{const[x,y]=at(e);w.look_at(x,y,1.2);if(e.buttons||e.pointerType==="touch"){rub+=Math.hypot(x-lx,y-ly);if(rub>7&&manual){react("love",2.5);rub=0}else if(rub>2&&!manual){if(rub-petted>2){petted=rub;w.b_stroke();show();drain()}}else if(rub>2&&over!==idx("love"))react("happy",1)}lx=x;ly=y};
-cv.onpointerdown=e=>{[lx,ly]=at(e);rub=0;petted=0;cv.setPointerCapture(e.pointerId)};
-cv.onpointerup=()=>{if(rub<.15&&!manual){w.b_poke();show();drain()}else if(rub<.15){const t=performance.now();taps=t-tapT<900?taps+1:1;tapT=t;taps>7?react("rage",3):taps>4?react("angry",2.5):react("ouch",.5)}rub=0};
+cv.onpointermove=e=>{if(hs.out)return;const[x,y]=at(e);w.look_at(x,y,1.2);if(e.buttons||e.pointerType==="touch"){rub+=Math.hypot(x-lx,y-ly);if(rub>7&&manual){react("love",2.5);rub=0}else if(rub>2&&!manual){if(rub-petted>2){petted=rub;w.b_stroke();show();drain()}}else if(rub>2&&over!==idx("love"))react("happy",1)}lx=x;ly=y};
+cv.onpointerdown=e=>{if(hs.out)return;[lx,ly]=at(e);rub=0;petted=0;cv.setPointerCapture(e.pointerId)};
+cv.onpointerup=()=>{if(hs.out)return;if(rub<.15&&!manual){w.b_poke();show();drain()}else if(rub<.15){const t=performance.now();taps=t-tapT<900?taps+1:1;tapT=t;taps>7?react("rage",3):taps>4?react("angry",2.5):react("ouch",.5)}rub=0};
 let last=performance.now();
 /* ---------- 过日子：时间快进 ---------- */
 const WHY=["自己待着","睡觉","打盹","刚睡醒","","运动中","离家出走了","没精神：昨天没运动","赌气：两天没运动了","等你","有点孤单","有点无聊","累了","休息日"];
@@ -151,7 +160,7 @@ function growEvents(){let k;while(k=w.g_event()){const id=w.g_id();
   if(k===4)log(`它叼回来一件${TIER[w.g_gift_tier(id)]}礼物：${str(w.g_gift_name(id))}`+(w.g_fresh()?"，第一次收到":"，重复的换成 3 点成长值"))}}
 function log(t){const s=stamp(),li=document.createElement("li"),tm=document.createElement("time"),sp=document.createElement("span");tm.textContent=`第${s.d-day0+1}天 ${pad(s.h)}:${pad(s.m)}`;sp.textContent=t;li.append(tm,sp);$("log").prepend(li);while($("log").children.length>150)$("log").lastChild.remove()}
 function drain(){const s=w.b_say();if(s&&SAY[s]){log(SAY[s]);if(speed>60&&s!==7&&(speed<86400||s===5||s===6))hold=performance.now()+(s===5||s===6?2500:s===4?1200:speed>3600?250:900)}growEvents();return s}
-function show(){drawGrowth();if(manual)return;w.b_show();const s=stamp(),why=w.b_why(),mood=CN[Object.keys(CN)[w.b_mood()]],u=w.b_usual();
+function show(){drawGrowth();if(manual)return;w.b_show(hs.out&&hs.mood()?idx(hs.mood()):-1);const s=stamp(),why=w.b_why(),mood=CN[hs.out&&why!==6&&hs.mood()||Object.keys(CN)[w.b_mood()]],u=w.b_usual();
  $("when").textContent=`第 ${s.d-day0+1} 天 周${s.wd} ${pad(s.h)}:${pad(s.m)}`;$("feel").textContent=why===6?"不在家":mood;
  $("state").textContent=(WHY[why]?WHY[why]+"。":"")+`今天 ${w.b_today_steps()} 步，进度 ${Math.round(w.b_progress()*100)}%。连续 ${w.b_streak()} 天。性格：${TRAIT[w.b_trait()]}`+(u>=0?`。记得你常在 ${u} 点运动`:"")+(why===6?"。走满 6000 步再做一项运动，就能找回它。":"");
  const cal=[6,5,4,3,2,1,0].map(b=>w.b_day(b)),k=cal.join()+s.d;if(k!==seen){seen=k;$("cal").replaceChildren(...cal.map((v,i)=>{const e=document.createElement("span"),d=s.d-6+i;e.textContent=v<0?"·":"周"+WD[d%7];if(v>0||v===0&&i<6&&d>day0)e.className="d"+v;e.title=["漏了","完成","休息"][v]||"";return e}))}}
@@ -173,12 +182,35 @@ function live(dt){if(manual||!speed||performance.now()<hold)return;carry+=dt*spe
  while(carry>=1){const n=Math.min(60,Math.floor(carry)),h=stamp().h;w.b_step(n);carry-=n;const k=stamp().h;if(k!==h)owner(k);drain();if(performance.now()<hold){carry=0;break}}
  show()}
 restart();
+/* ---------- 小屋 ---------- */
+const asleepNow=()=>!manual&&w.b_mood()===idx("asleep");
+$("goout").onclick=()=>{if(hs.out)return;if(manual||!speed)setSpeed(1);if(w.b_why()===6){$("tip").textContent="它离家出走了，先把它找回来。";return}
+ houseOn=true;$("house").hidden=false;hs.enter();$("goout").disabled=true;$("tip").textContent="它去小屋了，板子上只剩空窝。";$("house").scrollIntoView({behavior:"smooth",block:"start"})};
+$("home").onclick=()=>{if(hs.cat.act==="gone"){hs.out=false;home()}else hs.leave()};
+function home(){houseOn=false;$("house").hidden=true;$("goout").disabled=false;$("tip").textContent="移动指针它会看你。按住来回抚摸会开心，点它会疼。";setWand(false)}
+function setWand(on){if(on&&asleepNow()){$("hs").textContent="它睡着了，点它可以叫醒";hs.note=performance.now()+2500;return}
+ if(on&&hs.cat.act==="gone")return;if(on&&(manual||speed!==1))setSpeed(1);if(on!==hs.wand)hs.setWand(on)}
+$("wand").onclick=()=>setWand(!hs.wand);
+const hat=e=>{const r=hc.getBoundingClientRect();return[(e.clientX-r.left)/r.width*HW,(e.clientY-r.top)/r.height*HH]};
+hc.onpointermove=e=>{const[x,y]=hat(e);if(e.buttons&&!hs.wand&&hs.hit(x,y)){rubH+=Math.hypot(x-mx,y-my);if(rubH>160){rubH=0;w.b_stroke();drain();show()}}mx=x;my=y;if(hs.wand)hs.aim(x,y)};
+hc.onpointerdown=e=>{[mx,my]=hat(e);hc.setPointerCapture(e.pointerId);if(hs.wand)hs.aim(mx,my);else if(hs.hit(mx,my)){w.b_stroke();drain();show()}};
+function drawAll(dt){
+ if(houseOn){const away=w.b_why()===6;hs.update(dt,{asleep:asleepNow(),away,fast:speed>=3600});
+  for(const e of hs.events.splice(0)){if(e==="catch"){if(w.b_play())log("你陪它玩逗猫棒，成长值 +3");drain()}if(e==="left"){home();break}}
+  if(houseOn){const[gx,gy]=hs.gaze(mx,my);w.look_at(gx,gy,.3);if(!manual&&speed)show();
+   const k=Math.min(2,devicePixelRatio||1)*hc.clientWidth/HW,cw=Math.round(HW*k),ch=Math.round(HH*k);if(cw&&hc.width!==cw){hc.width=cw;hc.height=ch}hx.setTransform(hc.width/HW,0,0,hc.height/HH,0,0);hx.imageSmoothingQuality="high";
+   const gs=[];for(let i=0;i<w.g_gifts();i++)gs.push(w.g_gift(i));
+   drawHouse(hx,hs,{look:look(),face:fc,hour:stamp().h,gifts:gs,pat:look()[8],away});
+   $("house").classList.toggle("wand",hs.wand);$("wand").setAttribute("aria-pressed",hs.wand);$("wand").textContent=hs.wand?"放下逗猫棒":"拿起逗猫棒";
+   if(!(hs.note>performance.now())){const s=(away?"它离家出走了，地上留了张字条":hs.text())+(hs.catches?`。抓到 ${hs.catches} 次`:"");if($("hs").textContent!==s)$("hs").textContent=s}}}
+ if(houseOn&&w.b_why()!==6)drawNest(ctx,hs.wand,Math.max(-1,Math.min(1,(hs.f.x-hs.tip.x)/90)));else ctx.drawImage(fc,0,0)}
 const img=ctx.createImageData(466,466);
 function step(t){const dt=Math.min(.1,Math.max(0,(t-last)/1000));last=t;
  live(dt);
  if(trying&&performance.now()>trying){trying=0;w.apply()}
  if(manual&&over>=0&&performance.now()>until){over=-1;w.mood(base)}
- if(w.frame(dt)){img.data.set(new Uint8ClampedArray(w.memory.buffer,w.pixels(),466*466*4));ctx.putImageData(img,0,0)}
+ if(w.frame(dt)){img.data.set(new Uint8ClampedArray(w.memory.buffer,w.pixels(),466*466*4));fx.putImageData(img,0,0)}
+ drawAll(dt);
  requestAnimationFrame(step)}
 requestAnimationFrame(step);
 })();

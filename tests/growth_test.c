@@ -49,6 +49,7 @@ int main(void)
     OK(got[GROW_POINTS] == 2 && got[GROW_GIFT] == 2 && g.total == 2 && g.best_streak == 2);
     /* 抚摸每天最多 3 分 */
     begin(5); for (int i = 0; i < 9; i++) growth_stroke(&g, D0); OK(g.points == 3); growth_stroke(&g, D0 + 1); OK(g.points == 4);
+    begin(5); OK(growth_play(&g, D0) && !growth_play(&g, D0) && g.points == 3 && growth_play(&g, D0 + 1) && g.points == 6);
     /* 走得多，好东西多 */
     int good[2] = {0};
     for (int k = 0; k < 2; k++)

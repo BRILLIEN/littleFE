@@ -54,10 +54,11 @@ void API(b_start)(double now, uint32_t seed) { ck_init(&ck, (int32_t)(now / 8640
 void API(b_step)(double secs) { brain_update(&brain, &ck, brain.now + (int64_t)secs); }
 int API(b_say)(void) { return brain_say(&brain); }
 double API(b_now)(void) { return (double)brain.now; }
-void API(b_show)(void) /* 把脑子的决定交给脸 */
+void API(b_show)(int over) /* over: 在小屋里玩时的表情，-1 用脑子的 */
+ /* 把脑子的决定交给脸 */
 {
     brain_get(&brain, &ck, &out);
-    cat_set_away(&cat, out.away), cat_set_mood(&cat, out.mood), cat_set_ring(&cat, out.ring);
+    cat_set_away(&cat, out.away), cat_set_mood(&cat, over >= 0 && !out.away ? over : out.mood), cat_set_ring(&cat, out.ring);
 }
 void API(b_home)(void) { cat_set_away(&cat, 0), cat_set_ring(&cat, -1); }
 int API(b_mood)(void) { return out.mood; }
@@ -106,3 +107,4 @@ int API(g_unlock_by)(int i) { return unlocks[i].by; }
 int API(g_unlock_n)(int i) { return unlocks[i].n; }
 int API(g_have)(int i) { return growth_have(&grow, i); }
 int API(g_unlocked)(int i) { return growth_unlocked(&grow, i); }
+int API(b_play)(void) { brain_play(&brain); return growth_play(&grow, ck.today); }

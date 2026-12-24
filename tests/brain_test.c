@@ -77,6 +77,10 @@ int main(void)
     begin(10); brain_poke(&b); brain_get(&b, &c, &o); OK(o.mood == CAT_OUCH);
     for (int i = 0; i < 12; i++) brain_poke(&b);
     brain_get(&b, &c, &o); OK(o.mood == CAT_RAGE && brain_say(&b) == SAY_GROWL);
+    /* 陪玩：更开心；睡着时被弄醒会不高兴；不在家没反应 */
+    begin(10); b.fun = b.love = .2f; brain_play(&b); OK(b.fun > .27f && b.love > .23f && b.strokes == 1);
+    begin(22); go(T(0, 23, 5)); brain_play(&b); brain_get(&b, &c, &o); OK(o.mood == CAT_ANNOYED);
+    b.away = true, b.fun = 0; brain_play(&b); OK(b.fun == 0);
     /* 运动模式：显示进度圈；忘了结束会自己停 */
     begin(10); brain_workout(&b, CK_SQUAT); brain_get(&b, &c, &o); OK(o.mood == CAT_WORKOUT && o.ring >= 0);
     go(T(0, 10, 7)); OK(o.why != WHY_WORKOUT);
