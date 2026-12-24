@@ -390,6 +390,13 @@ function catSprite(cat, v, t) {
 }
 
 /* v: {look, mood, gaze, hour, gifts:[数量], pat, away, rooms:{day,dusk,night}} */
+/* 头顶的漫画符号；s 是 catSprite 的结果，(X, Y) 是脚底 */
+function drawMark(g, s, X, Y, t) {
+  if (!s.mark) return;
+  const z = s.mark === "z", rise = z ? Math.floor(t * 2) % 4 : 0, x = X - OX + s.hx + (z ? 8 + rise * 2 : 11), y = Y - OY + s.hy - 15 - rise * 2;
+  const put = (o, c) => GLYPH[s.mark].forEach((r, j) => [...r].forEach((k, i) => { if (k !== ".") { g.fillStyle = c || INK[k]; g.fillRect(x + i + o, y + j + o, 1, 1); } }));
+  g.globalAlpha = .55; put(1, "#3a1d20"); g.globalAlpha = 1; put(0);
+}
 function drawHouse(g, h, v) {
   const { cat, f, tip } = h, px = n => Math.round(n / 3), rm = h.room, when = v.hour < 6 || v.hour >= 19 ? "night" : v.hour >= 17 ? "dusk" : "day", pic = when === "night" && !rm.lamp ? "dark" : when, room = v.rooms["room-" + pic], doll = v.rooms["doll-" + pic];
   const K = { day: [1, 1, 1], dusk: [1, .84, .74], night: [.5, .5, .7] }[when], N = c => `rgb(${rgbOf(parseInt(c.slice(1), 16)).map((n, i) => Math.round(n * K[i]))})`; /* 会动的东西也跟着天色变 */
@@ -430,7 +437,7 @@ function drawHouse(g, h, v) {
     if (!bed && !cat.perch) shade(X, px(cat.y), Math.max(5, Math.round(14 - cat.z / 30)));
     c.cx.putImageData(new ImageData(s.data, CS, CS), 0, 0); g.drawImage(c, X - OX, Y - OY + 1);
     if (bed && room && room.complete) g.drawImage(room, 14, 149, 72, 14, 14, 149, 72, 14);
-    if (s.mark) { const rise = s.mark === "z" ? Math.floor(t * 2) % 4 : 0; const m = GLYPH[s.mark], x = X - OX + s.hx + (s.mark === "z" ? 8 + rise * 2 : 11), y = Y - OY + s.hy - 15 - rise * 2; g.globalAlpha = .55; m.forEach((r, j) => [...r].forEach((k, i) => k !== "." && R(x + i + 1, y + j + 1, 1, 1, "#3a1d20"))); g.globalAlpha = 1; sprite(m, x, y); }
+    drawMark(g, s, X, Y, t);
     if (cat.act === "treat") { const n = Math.max(0, 4 - Math.floor(cat.t)); R(X + cat.dir * 14 - 3, Y - 2, n + 3, 3, N("#e9a04c")); R(X + cat.dir * 14 - 5, Y - 3, 2, 5, N("#c8702c")); }
     if (cat.act === "bat" && rm.toy) sprite(GIFTPX[rm.toy.i], X + cat.dir * 13 + Math.round(Math.sin(cat.t * 13) * 2), Y - GIFTPX[rm.toy.i].length + 1);
   }
