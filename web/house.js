@@ -174,6 +174,8 @@ function catSprite(cat, v, t) {
     ink.fillStyle = ink.strokeStyle = "#000"; ink.lineCap = ink.lineJoin = "round"; f(ink);
     const m = ink.getImageData(0, 0, CS, CS).data;
     const on = (x, y) => x >= 0 && y >= 0 && x < CS && y < CS && m[(y * CS + x) * 4 + 3] > 125;
+    /* 细的地方（小腿、尾巴）只在背光侧压一道暗边，不然看着像圆柱 */
+    const thin = (x, y) => { let n = 1; for (let k = 1; k < 8 && on(x - k, y); k++) n++; for (let k = 1; k < 8 && on(x + k, y); k++) n++; return n < 8; };
     for (let y = 0, i = 0; y < CS; y++) for (let x = 0; x < CS; x++, i++) {
       if (!on(x, y)) { /* 新的一层在后面那层上投下一圈阴影，部位就分开了 */
         if (!only && out[i * 4 + 3] && (on(x - 1, y) || on(x, y - 1) || on(x - 1, y - 1) || on(x, y - 2))) tone[i] = -3;
@@ -182,45 +184,61 @@ function catSprite(cat, v, t) {
       if (only && !out[i * 4 + 3]) continue;
       out[i * 4] = c[0]; out[i * 4 + 1] = c[1]; out[i * 4 + 2] = c[2]; out[i * 4 + 3] = 255;
       if (!only) tone[i] = !on(x, y - 1) || !on(x - 1, y) ? 3 : !on(x - 1, y - 2) || !on(x - 2, y - 1) ? 2 : !on(x - 2, y - 4) || !on(x - 3, y - 3) ? 1 : !on(x + 1, y) || !on(x, y + 1) ? -3 : !on(x + 2, y + 1) || !on(x + 1, y + 2) ? -2 : !on(x + 3, y + 3) || !on(x + 1, y + 4) ? -1 : 0;
+      if (!only && thin(x, y)) tone[i] = !on(x - 1, y) ? 2 : !on(x + 1, y) ? -2 : 0;
     }
   };
   const fill = (p, x = 0, y = 0, sx = 1, sy = 1) => g => { g.save(); g.translate(x, y); g.scale(sx, sy); g.fill(pathOf(p)); g.restore(); };
   const curve = (w0, w1, p, u0 = 0) => g => { for (let i = Math.round(u0 * 22); i <= 22; i++) { const u = i / 22, q = 1 - u, k = [q * q * q, 3 * q * q * u, 3 * q * u * u, u * u * u]; g.beginPath(); g.arc(k[0] * p[0] + k[1] * p[2] + k[2] * p[4] + k[3] * p[6], k[0] * p[1] + k[1] * p[3] + k[2] * p[5] + k[3] * p[7], w0 + (w1 - w0) * u, 0, 7); g.fill(); } };
   const tail = p => { layer(solid ? fur : cap, curve(8, 6.5, p)); if (solid) layer(cap, curve(8, 6.5, p, .8)); };
-  const paw = c => solid ? toward(c, [150, 140, 175], .3) : bel; /* 爪子浅一点 */
-  const leg = (c, x, y, x2, y2) => { layer(c, g => { g.lineWidth = 19; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x - 3, (y + y2) / 2, x2, y2 - 8); g.stroke(); g.lineWidth = 14; g.beginPath(); g.moveTo(x2, y2 - 6); g.lineTo(x2 + 7, y2 - 6); g.stroke(); });
-    layer(paw(c), g => { g.lineWidth = 15; g.beginPath(); g.moveTo(x2 + 1, y2 - 6); g.lineTo(x2 + 8, y2 - 6); g.stroke(); }, true); };
-  const oval = (c, x, y, w, b) => layer(c, g => { g.beginPath(); g.ellipse(x, y, w, b, 0, 0, 7); g.fill(); });
+  const paw = c => solid ? toward(c, [150, 140, 175], .34) : bel; /* 爪子浅一点 */
+  /* 腿：从粗到细的一条曲线，末端是爪子。近侧的腿和身体并成一个轮廓（见 body），远侧的单独画、颜色深 */
+  const limb = (w0, w1, p) => g => { curve(w0, w1, p)(g); g.beginPath(); g.ellipse(p[6] + 4, p[7], 12, 7.5, 0, 0, 7); g.fill(); };
+  const toe = (c, p, x = 0) => layer(paw(c), g => { g.beginPath(); g.ellipse(p[6] + 5 + x, p[7] + 1, 11, 7, 0, 0, 7); g.fill(); }, true);
+  /* 肌肉的轮廓线：只在身体里面，起头和收尾淡掉。深色毛用亮线，浅色毛用暗线 */
+  const crease = (...p) => { const lit = fur[0] + fur[1] + fur[2] < 240 ? 1 : -1; let last = -1;
+    for (let i = 0; i <= 40; i++) { const u = i / 40, q = 1 - u, k = [q * q * q, 3 * q * q * u, 3 * q * u * u, u * u * u], X = k[0] * p[0] + k[1] * p[2] + k[2] * p[4] + k[3] * p[6], Y = k[0] * p[1] + k[1] * p[3] + k[2] * p[5] + k[3] * p[7], c = Math.cos(rot), n = Math.sin(rot);
+      const j = Math.round(OY + U * (n * X + c * Y)) * CS + Math.round(OX + d * U * (c * X - n * Y)); if (j !== last && out[j * 4 + 3]) tone[j] = lit * (u < .25 || u > .85 ? 1 : 2); last = j; } };
   const sw = Math.sin(t * (a === "crouch" || a === "watch" ? 7 : 2)) * 12;
   let H = [0, 0], back = false;
-  const body = (p, ...x) => { layer(fur, fill(p, ...x)); if (v.pat === 1) layer(cap, g => { g.lineWidth = 9; for (let i = -1; i < 2; i++) { g.beginPath(); g.moveTo(i * 24 - 12, -90); g.lineTo(i * 24 - 16, -60); g.stroke(); } }, true); if (v.pat === 2) layer(cap, g => { g.beginPath(); g.ellipse(-34, -62, 28, 24, 0, 0, 7); g.fill(); }, true); };
+  const body = (p, x = [], legs = []) => { layer(fur, g => { fill(p, ...x)(g); legs.forEach(f => f(g)); }); if (v.pat === 1) layer(cap, g => { g.lineWidth = 9; for (let i = -1; i < 2; i++) { g.beginPath(); g.moveTo(i * 24 - 12, -90); g.lineTo(i * 24 - 16, -60); g.stroke(); } }, true); if (v.pat === 2) layer(cap, g => { g.beginPath(); g.ellipse(-34, -62, 28, 24, 0, 0, 7); g.fill(); }, true); };
   if (["walk", "stalk", "crouch", "leap", "miss", "hold", "watch", "eat"].includes(a)) {
     const low = a === "crouch" ? 20 : a === "stalk" ? 10 : 0, wig = a === "crouch" ? Math.sin(cat.t * 24) * 5 : 0, k = a === "walk" || a === "stalk" ? Math.sin(cat.step * 1.25) * 17 : 0, br = Math.sin(t * 2.4) * 1.5;
     tail([-54 + wig, -62 + low * .4, -84, -60, -88 + sw * .3, -104 + sw * .4, -74 + sw, -124]);
-    if (a === "leap") { leg(far, -40, -44, -84, -8); leg(far, 44, -48, 96, -60); body(TORSO); leg(fur, -46, -42, -76, 4); leg(fur, 36, -44, 104, -40); }
-    else { leg(far, -28 + wig, -44 + low, -28 - k, 0); leg(far, 44, -44 + low, 44 + k, 0); body(TORSO, wig, low + br); oval(fur, -42 + wig, -46 + low * .8, 19, 21); leg(fur, -46 + wig, -44 + low, -46 + k, 0); leg(fur, 28, -44 + low, 28 - k, 0); }
+    if (a === "leap") {
+      const n1 = [-46, -50, -52, -34, -70, -30, -80, -4], n2 = [36, -52, 62, -26, 92, -24, 122, -38];
+      layer(far, limb(14, 7, [-34, -48, -44, -34, -66, -34, -86, -14])); layer(far, limb(12, 7, [44, -54, 74, -36, 104, -38, 136, -56]));
+      body(TORSO, [], [limb(19, 7, n1), limb(15, 7, n2)]); toe(fur, n1); toe(fur, n2); crease(-28, -66, -22, -52, -30, -38, -46, -30); crease(24, -70, 18, -58, 24, -46, 38, -42);
+    } else {
+      const q = low * .8, n1 = [-42 + wig, -52 + q, -32, -34 + q * .6, -58 + k * .5, -26, -48 + k, -7], n2 = [36, -56 + q, 32, -38 + q * .6, 30 - k * .4, -24, 28 - k, -7];
+      layer(far, limb(15, 7, [-28 + wig, -50 + q, -20, -34 + q * .6, -40 - k * .5, -26, -30 - k, -8])); layer(far, limb(12, 7, [44, -56 + q, 46, -38 + q * .6, 46 + k * .4, -24, 46 + k, -8]));
+      body(TORSO, [wig, low + br], [limb(20, 7, n1), limb(15, 7, n2)]); toe(fur, n1); toe(fur, n2);
+      crease(-28 + wig, -68 + q, -18 + wig, -56 + q, -20, -42 + q * .6, -32, -32 + q * .4); crease(20, -68 + q, 14, -56 + q, 16, -44 + q * .6, 21, -34 + q * .4);
+    }
     H = a === "eat" ? [74, -46 + Math.sin(t * 9) * 4] : [66, -92 + low * 1.5 + br];
   } else if (a === "loaf" || a === "cuddle" || a === "spent" || a === "sleep") {
     const flat = a === "spent", br = Math.sin(t * (flat ? 7 : 1.8)) * .03;
     if (a !== "sleep") tail([-62, -12, -88, -4, -104, -8, -112, -20 + sw * .5]);
-    if (flat) leg(far, 44, -14, 100, 0);
-    body(LOAFP, 0, 0, 1, (flat ? .78 : 1) + br); oval(fur, -42, -22, 23, flat ? 17 : 21);
-    if (flat) leg(fur, 34, -12, 86, 2); else if (a !== "sleep") for (const x of [62, 40]) oval(paw(fur), x, -5, 13, 8);
+    const n1 = [30, -20, 48, -16, 66, -8, 84, -5], f = flat ? .78 : 1;
+    if (flat) layer(far, limb(12, 7, [40, -20, 60, -16, 80, -10, 98, -8]));
+    body(LOAFP, [0, 0, 1, f + br], flat ? [limb(14, 7, n1)] : []); crease(-42, -50 * f, -22, -46 * f, -14, -22 * f, -26, -6);
+    if (flat) toe(fur, n1); else if (a !== "sleep") for (const x of [62, 40]) { layer(fur, g => { g.beginPath(); g.ellipse(x, -5, 13, 7.5, 0, 0, 7); g.fill(); }); toe(fur, [0, 0, 0, 0, 0, 0, x, -5]); }
     H = a === "sleep" ? [40, -46] : flat ? [52, -48] : [46, -72 + br * 40];
   } else {
     back = a === "sulk" || a === "gaze";
     tail(a === "gaze" ? [-30, -10, -78, 4, -90, -30, -76 + sw, -52] : [-46, -13, -82, 0, -108, -22, -90 + sw * .7, -62]);
-    body(SITP); if (!solid && !back) layer(bel, g => { g.beginPath(); g.ellipse(2, -46, 15, 34, 0, 0, 7); g.fill(); }, true);
-    if (back) oval(fur, -36, -24, 22, 25);
-    else { oval(fur, -37, -23, 21, 24); if (a !== "scratch") { leg(far, 12, -62, 12, 1); leg(fur, -9, -62, -10, 1); } else oval(paw(fur), 4, -5, 13, 8); }
+    const up = Math.sin(t * 13) * 16, arm = [8, -92, 24, -84, 44, -92, 62, -114 + up];
+    if (a === "scratch") layer(far, limb(12, 7, [12, -94, 30, -88, 48, -100, 62, -122 - up]));
+    body(SITP, [], a === "scratch" ? [limb(15, 7, arm)] : []); if (!solid && !back) layer(bel, g => { g.beginPath(); g.ellipse(2, -46, 15, 34, 0, 0, 7); g.fill(); }, true);
+    /* 坐着：后腿一段弧线，两条前腿从胸口往下慢慢分开 */
+    crease(-44, -48, -20, -50, -10, -24, -24, -4);
+    if (!back) { toe(fur, [0, 0, 0, 0, 0, 0, -9, -5]); toe(fur, [0, 0, 0, 0, 0, 0, 9, -5]); if (a !== "scratch") crease(4, -44, 6, -30, 5, -16, 5, -2); else toe(fur, arm); }
     H = [0, -150 + (a === "groom" ? 6 + Math.sin(t * 6) * 3 : Math.sin(t * 2) * 1.2)];
-    if (a === "scratch") { const k = Math.sin(t * 13) * 16; leg(far, 16, -84, 66, -118 - k); leg(fur, 12, -78, 66, -112 + k); }
   }
   /* 头：和身体同色时连成一整块剪影 */
   layer(fur, fill(HEADP, ...H));
   if (!solid) layer(cap, g => { g.translate(...H); g.beginPath(); for (const s of [-1, 1]) { g.moveTo(s * 64, -28); g.lineTo(s * 56, -90); g.lineTo(s * 12, -40); g.closePath(); } g.fill(); if (v.pat === 0) { g.beginPath(); g.moveTo(-50, -46); g.quadraticCurveTo(0, -30 + (back ? 60 : 24), 50, -46); g.fill(); } else if (v.pat === 1) { g.lineWidth = 9; for (const i of [-1, 0, 1]) { g.beginPath(); g.moveTo(i * 17, -50); g.lineTo(i * 14, -26); g.stroke(); } } else if (v.pat === 2) { g.beginPath(); g.ellipse(-44, -30, 34, 30, 0, 0, 7); g.fill(); } }, true);
   if (!solid && !back) layer(bel, g => { g.beginPath(); g.ellipse(H[0], H[1] + 46, 28, 20, 0, 0, 7); g.fill(); }, true);
-  if (a === "groom") { const k = Math.sin(t * 6) * 6; leg(far, 20, -80, 26, -104 + k); }
+  if (a === "groom") { const k = Math.sin(t * 6) * 6; const p = [14, -62, 26, -66, 32, -84, 24, -106 + k]; layer(fur, limb(11, 7, p)); toe(fur, p); }
   if (a === "sleep") layer(solid ? toward(fur, [255, 255, 255], .12) : cap, curve(8, 7, [-64, -16, -60, 6, 0, 4, 44, -3]));
   if (a === "sleep" && solid) layer(cap, curve(8, 7, [-64, -16, -60, 6, 0, 4, 44, -3], .82));
   /* 按明暗上色：深色毛主要靠亮部显出体积，浅色毛主要靠暗部 */
