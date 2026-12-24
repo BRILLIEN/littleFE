@@ -4,12 +4,12 @@ CFLAGS = -std=c11 -Wall -Wextra -Werror -O2 -g -fsanitize=address,undefined
 # 小屋的玩法测试，需要 node
 test-web:
 	node tests/house_test.js
-	node tests/trek_web_test.js
+	node tests/street_test.js
 
-test: build/checkin_test build/growth_test build/trek_test build/brain_test build/face_test
+test: build/checkin_test build/growth_test build/shop_test build/brain_test build/face_test
 	./build/checkin_test
 	./build/growth_test
-	./build/trek_test
+	./build/shop_test
 	./build/brain_test
 	./build/face_test
 
@@ -21,9 +21,9 @@ build/growth_test: tests/growth_test.c core/growth.c core/growth.h core/checkin.
 	mkdir -p build
 	$(CC) $(CFLAGS) -Icore tests/growth_test.c core/growth.c core/checkin.c -o $@
 
-build/trek_test: tests/trek_test.c core/trek.c core/trek.h core/growth.c core/growth.h core/checkin.c core/checkin.h
+build/shop_test: tests/shop_test.c core/shop.c core/shop.h core/growth.c core/growth.h core/checkin.c core/checkin.h
 	mkdir -p build
-	$(CC) $(CFLAGS) -Icore tests/trek_test.c core/trek.c core/growth.c core/checkin.c -o $@
+	$(CC) $(CFLAGS) -Icore tests/shop_test.c core/shop.c core/growth.c core/checkin.c -o $@
 
 build/brain_test: tests/brain_test.c core/brain.c core/brain.h core/checkin.c core/checkin.h face/cat_face.h
 	mkdir -p build

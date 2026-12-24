@@ -4,24 +4,29 @@ const HW = 960, HH = 540, PLANE = 455, ROPE = 120;
 const SPOT = {
   bed: [150, 437], post: [834, 296], rug: [490, 455], bowl: [708, 322], doll: [792, 322], door: [-90, 430], tv: [744, 348], fridge: [84, 330], shelf: [306, 325], plant: [512, 312],
   /* 要跳上去的地方：先走到前面，再一段一段跳。第三个数是离地高度 */
+  tank: [477, 342], bubble: [840, 402],
+  box: { from: [300, 402], up: [[303, 376, 10]] }, piano: { from: [785, 384], up: [[785, 372, 45]] }, sofa: { from: [858, 505], up: [[850, 490, 46]] },
   sill: { from: [507, 325], up: [[507, 288, 114]] }, tree: { from: [852, 330], up: [[915, 294, 120], [885, 294, 204]] }, side: { from: [678, 330], up: [[681, 291, 73]] },
 };
 /* 可以点的东西，像素坐标 [x, y, 宽, 高]，前面的优先 */
 const HOT = [["lamp", 19, 11, 14, 16], ["fridge", 5, 27, 42, 70], ["gift", 56, 52, 58, 26], ["shelf", 53, 7, 64, 89], ["curtain", 120, 7, 15, 56], ["curtain", 186, 7, 17, 56], ["window", 135, 12, 51, 50],
   ["doll", 240, 40, 23, 33], ["tv", 205, 17, 42, 27], ["plant", 176, 58, 27, 38], ["bowl", 211, 95, 23, 13], ["tree", 272, 28, 46, 9], ["tree", 291, 56, 27, 10], ["post", 272, 37, 46, 58], ["bed", 15, 132, 71, 31]];
+/* 商店买来的东西摆在哪：商品编号、名字、像素坐标。灯串挂在墙上 */
+const FURN = [[4, "box", 84, 104, 33, 22], [6, "bubble", 292, 108, 20, 20], [7, "piano", 240, 98, 43, 25], [8, "lights", 118, 0, 152, 8], [9, "sofa", 262, 132, 48, 31], [10, "tank", 128, 76, 28, 32]];
 const GIFTX = [57, 66, 75, 87, 96, 105];
 
 function makeHouse(rand = Math.random) {
   const cat = { x: SPOT.door[0], y: 440, z: 0, dir: 1, act: "gone", t: 0, len: 1, step: 0, goal: null, then: "sit", stam: 1, rot: 0 };
   const tip = { x: 700, y: 120, gx: 700, gy: 120 }, f = { x: 700, y: 240, vx: 0, vy: 0, held: false };
-  const room = { tv: 0, curtain: false, lamp: true, fridge: 0, food: 3, doll: 0, plant: 0, bird: 0, shelf: 0, toy: null, treats: 0, yarn: { x: 729, y: 486, vx: 0, vy: 0, roll: 0 } };
-  const h = { cat, tip, f, room, over: null, wand: false, out: false, catches: 0, misses: 0, row: 0, still: 0, speed: 0, clock: 0, events: [] };
+  const room = { tv: 0, curtain: false, lamp: true, fridge: 0, food: 3, doll: 0, plant: 0, bird: 0, shelf: 0, toy: null, treats: 0, yarn: { x: 729, y: 486, vx: 0, vy: 0, roll: 0 },
+    lights: true, bubbles: 0, keys: 0, meal: -1, mouse: { x: 640, y: 500, vx: 0, vy: 0, run: 0, turn: 0 } };
+  const h = { cat, tip, f, room, over: null, wand: false, out: false, catches: 0, misses: 0, row: 0, still: 0, speed: 0, clock: 0, events: [], own: [], pantry: null };
   let jump = null;
   const r = (a, b) => a + rand() * (b - a), lim = (v, a, b) => v < a ? a : v > b ? b : v;
   const act = (a, len = 1) => { cat.act = a; cat.t = 0; cat.len = len; };
   /* 跳：从现在的位置跳到 to，落地后做 next */
   const hop = (to, next) => { cat.hop = { x: cat.x, y: cat.y, z: cat.z, to, next }; if (Math.abs(to[0] - cat.x) > 6) cat.dir = to[0] > cat.x ? 1 : -1; act("hop", .5); };
-  const down = next => hop([lim(cat.x, 60, HW - 60), 335, 0], next);
+  const down = next => hop([lim(cat.x, 60, HW - 60), cat.y < 340 ? 335 : Math.min(510, cat.y + 26), 0], next);
   const go = (spot, then, len) => {
     if (cat.perch) { down(() => go(spot, then, len)); return; }
     cat.goal = spot.up ? spot.from : spot; cat.up = spot.up || []; cat.then = then; cat.thenLen = len; act("walk", 99);
@@ -29,14 +34,14 @@ function makeHouse(rand = Math.random) {
   /* 到地方了：该跳的跳上去，再开始做事 */
   const arrive = (i = 0) => {
     if (i < cat.up.length) { hop(cat.up[i], () => arrive(i + 1)); return; }
-    const a = cat.then; if (["scratch", "cuddle", "bat"].includes(a)) cat.dir = 1; else if (a === "eat" || a === "empty" || a === "lounge") cat.dir = -1;
+    const a = cat.then; if (["scratch", "cuddle", "bat", "keys", "pop"].includes(a)) cat.dir = 1; else if (a === "eat" || a === "empty" || a === "lounge" || a === "fish" || a === "sofa") cat.dir = -1;
     if (a === "eat" && !room.food) { act("empty", 4); return; }
     act(a, cat.thenLen);
   };
   /* 点了家具，猫过来。睡着、在玩逗猫棒、要出门时不来 */
   const free = () => h.out && !h.wand && !h.asleep && cat.act !== "gone" && cat.then !== "gone";
   const come = fn => { if (!free()) return false; if (cat.act === "hop") cat.hop.next = fn; else fn(); return true; };
-  const chase = () => { if (cat.perch) { down(chase); return; } cat.bats = 0; cat.then = "sit"; act("chase", 14); };
+  const chase = (prey = room.yarn) => { if (cat.perch) { down(() => chase(prey)); return; } cat.prey = prey; cat.bats = 0; cat.then = "sit"; act("chase", 14); };
   const playing = () => ["watch", "stalk", "crouch", "leap", "hold", "miss", "spent", "sulk"].includes(cat.act);
 
   h.aim = (x, y) => { tip.gx = lim(x, 30, HW - 30); tip.gy = lim(y, 20, PLANE - 30); };
@@ -48,8 +53,16 @@ function makeHouse(rand = Math.random) {
     else if (playing()) { cat.z = 0; act("sit", 2); }
   };
 
+  /* 用买来的东西 */
+  function use(m) {
+    if (m === "box") go(SPOT.box, "box", r(8, 13)); else if (m === "sofa") go(SPOT.sofa, "sofa", r(9, 14)); else if (m === "tank") go(SPOT.tank, "fish", r(6, 10));
+    else if (m === "piano") go(SPOT.piano, "keys", r(3, 5)); else if (m === "bubble") go(SPOT.bubble, "pop", 5); else { room.mouse.run = 6; chase(room.mouse); }
+  }
+
   /* 猫闲着时自己安排 */
   function idle() {
+    const mine = ["box", "piano", "sofa", "tank", "mouse"].filter(m => h.own[{ box: 4, mouse: 5, piano: 7, sofa: 9, tank: 10 }[m]]);
+    if (mine.length && rand() < .1 + mine.length * .07) { use(mine[Math.floor(rand() * mine.length)]); return; }
     const k = rand();
     if (cat.perch && k < .3) { act("groom", r(3, 5)); return; }
     if (k < .13) go(SPOT.sill, "gaze", r(6, 12));
@@ -140,23 +153,33 @@ function makeHouse(rand = Math.random) {
   /* 会动的东西 */
   const kick = (vx, vy) => { room.yarn.vx = vx; room.yarn.vy = vy; };
   function props(dt) {
-    for (const k of ["fridge", "doll", "plant", "bird", "shelf"]) room[k] = Math.max(0, room[k] - dt);
+    for (const k of ["fridge", "doll", "plant", "bird", "shelf", "bubbles"]) room[k] = Math.max(0, room[k] - dt);
     room.treats = Math.max(0, room.treats - dt / 60);
     const y = room.yarn, q = Math.exp(-dt * 1.8);
     y.vx *= q; y.vy *= q; y.x += y.vx * dt; y.y += y.vy * dt; y.roll += y.vx * dt / 14;
     if (y.x < 40 || y.x > HW - 40) { y.x = lim(y.x, 40, HW - 40); y.vx *= -.7; }
     if (y.y < 345 || y.y > 515) { y.y = lim(y.y, 345, 515); y.vy *= -.7; }
   }
+  /* 发条老鼠：上了发条自己跑，隔一会儿换个方向 */
+  function mouse(dt) {
+    const m = room.mouse; if (m.run <= 0) return;
+    m.run -= dt; if ((m.turn -= dt) <= 0) { const a = r(0, 6.28); m.vx = Math.cos(a) * 270; m.vy = Math.sin(a) * 110; m.turn = r(.5, 1.3); }
+    m.x += m.vx * dt; m.y += m.vy * dt;
+    if (m.x < 60 || m.x > HW - 60) { m.x = lim(m.x, 60, HW - 60); m.vx *= -1; }
+    if (m.y < 350 || m.y > 512) { m.y = lim(m.y, 350, 512); m.vy *= -1; }
+  }
   function chasing(dt) {
-    const y = room.yarn, dx = y.x - cat.x;
+    const y = cat.prey, dx = y.x - cat.x;
     cat.dir = dx > 0 ? 1 : -1;
     if (cat.t > cat.len) { act("loaf", 5); return; }
-    if (Math.abs(dx) < 46 && Math.abs(y.y - cat.y) < 26) { cat.yarn = true; y.vx *= .2; y.vy *= .2; act("bat", .45); return; }
+    if (Math.abs(dx) < 46 && Math.abs(y.y - cat.y) < 26) { cat.yarn = true; y.vx *= .2; y.vy *= .2; if (y.run) y.run = 0; act("bat", .45); return; }
     moveTo(lim(y.x - cat.dir * 34, 40, HW - 40), y.y, 260, dt);
   }
   /* 鼠标或手指在哪样东西上 */
   h.spot = (x, y) => {
     if (Math.hypot(x - room.yarn.x, y - 6 - room.yarn.y) < 26) return ["yarn", room.yarn.x / 3 - 7, room.yarn.y / 3 - 8, 14, 14];
+    if (h.own[5] && Math.hypot(x - room.mouse.x, y - 9 - room.mouse.y) < 28) return ["mouse", room.mouse.x / 3 - 9, room.mouse.y / 3 - 10, 18, 12];
+    const b = FURN.find(([id, , a, b, c, d]) => h.own[id] && x >= a * 3 && x < (a + c) * 3 && y >= b * 3 && y < (b + d) * 3); if (b) return b.slice(1);
     const s = HOT.find(([, a, b, c, d]) => x >= a * 3 && x < (a + c) * 3 && y >= b * 3 && y < (b + d) * 3);
     return s || (y > 330 ? ["floor", 0, 0, 0, 0] : null);
   };
@@ -171,6 +194,12 @@ function makeHouse(rand = Math.random) {
     case "tv": room.tv = (room.tv + 1) % 4; return ["电视在放游戏", "电视在放小鸟", "电视在放鱼缸", "电视关了"][room.tv] + (room.tv < 3 && come(() => go(SPOT.tv, "tv", 9)) ? "，它过来看" : room.tv < 3 ? zz : "");
     case "fridge": {
       room.fridge = 3.5;
+      if (h.pantry) { /* 吃的要去商店买 */
+        if (room.treats > 2) return "它今天吃够了，过会儿再给";
+        if (!free()) return "冰箱打开了" + zz;
+        const id = h.pantry(); if (id < 0) return "冰箱空了，带它去商店买点吃的吧";
+        room.meal = id; room.treats++; come(() => go(SPOT.fridge, "treat", 3.5)); return "冰箱一响，它就跑来了";
+      }
       if (room.treats > 2) return "它今天的小鱼干吃够了，过会儿再给";
       return come(() => { room.treats++; go(SPOT.fridge, "treat", 3.5); }) ? "冰箱一响，它就跑来要小鱼干" : "冰箱打开了" + zz;
     }
@@ -186,8 +215,15 @@ function makeHouse(rand = Math.random) {
     case "bowl": room.food = 3; return come(() => go(SPOT.bowl, "eat", 4)) ? "添好猫粮了，它来吃" : "添好猫粮了" + zz;
     case "tree": return come(() => go(SPOT.tree, "lounge", 12)) ? "它跳上猫爬架" : "这是它的猫爬架" + zz;
     case "post": return come(() => go(SPOT.post, "scratch", 3.5)) ? "它去磨爪子" : "这是它的猫抓柱" + zz;
+    case "box": return come(() => use("box")) ? "它钻进纸箱里了" : "它的纸箱" + zz;
+    case "sofa": return come(() => use("sofa")) ? "它窝到沙发上去了" : "它的懒人沙发" + zz;
+    case "tank": return come(() => use("tank")) ? "它凑过来看鱼" : "小鱼游来游去" + zz;
+    case "piano": return come(() => use("piano")) ? "它跳上去踩琴键了" : "小钢琴" + zz;
+    case "lights": room.lights = !room.lights; return room.lights ? "串灯亮了" : "串灯关了";
+    case "bubble": room.bubbles = 7; return come(() => use("bubble")) ? "泡泡飘起来了，它跑来扑" : "泡泡飘起来了" + zz;
+    case "mouse": room.mouse.run = 6; return come(() => chase(room.mouse)) ? "上好发条，老鼠跑了，它追了上去" : "老鼠满屋跑" + zz;
     case "bed": return come(() => go(SPOT.bed, "nap", 9)) ? "它回窝里眯一会儿" : zz ? "它在窝里睡得正香" : "这是它的窝";
-    case "yarn": kick((x < room.yarn.x ? 1 : -1) * r(320, 520), r(-140, 140)); return come(chase) ? "毛线球滚走了，它追了上去" : "毛线球滚走了" + zz;
+    case "yarn": kick((x < room.yarn.x ? 1 : -1) * r(320, 520), r(-140, 140)); return come(() => chase()) ? "毛线球滚走了，它追了上去" : "毛线球滚走了" + zz;
     default: return come(() => go([lim(x, 60, HW - 60), lim(y, 335, 510)], "sit", 5)) ? "它走过来了" : "";
     }
   };
@@ -196,7 +232,7 @@ function makeHouse(rand = Math.random) {
     h.clock += dt; cat.t += dt; cat.wait = cat.wait || 0;
     h.asleep = !!env.asleep;
     if (h.wand) feather(dt);
-    props(dt);
+    props(dt); mouse(dt); if (cat.act === "keys") room.keys += dt;
     if (!h.out) return;
     if (env.away) { h.setWand(false); cat.perch = null; cat.z = cat.rot = 0; act("gone"); cat.away = true; return; }
     if (cat.away) { cat.away = false; h.enter(); }
@@ -225,13 +261,14 @@ function makeHouse(rand = Math.random) {
       cat.stam = Math.min(1, cat.stam + dt * .03);
       if (cat.act === "chase") { chasing(dt); return; }
       if (cat.t <= cat.len) return;
+      if (cat.act === "pop") h.events.push("play");
       if (cat.act === "eat") room.food--;
-      if (cat.act === "bat") { if (room.toy) { room.toy = null; h.events.push("play"); } else if (cat.yarn) { cat.yarn = false; kick(cat.dir * r(260, 480), r(-130, 130)); if (++cat.bats < 5) { act("chase", 14); return; } h.events.push("play"); } }
+      if (cat.act === "bat") { if (room.toy) { room.toy = null; h.events.push("play"); } else if (cat.yarn) { cat.yarn = false; if (cat.prey === room.mouse) { if (cat.bats < 3) room.mouse.run = 3; } else kick(cat.dir * r(260, 480), r(-130, 130)); if (++cat.bats < 5) { act("chase", 14); return; } h.events.push("play"); } }
       idle();
     }
   };
-  h.mood = () => cat.act === "walk" && cat.then === "sleep" ? "sleepy" : ({ watch: "curious", stalk: "curious", crouch: "amazed", leap: "surprised", hold: "happy", miss: "puzzled", spent: "exhausted", sulk: "annoyed", eat: "content", cuddle: "comfy", lounge: "comfy", nap: "comfy", treat: "happy", chase: "amazed", bat: "curious", hop: "neutral", empty: "sad" })[cat.act];
-  h.text = () => ({ walk: cat.then === "gone" ? "它要回板子里了" : "它在屋里溜达", sit: "它坐着看你", gaze: room.bird ? "它在盯窗外的小鸟" : "它在看窗外", scratch: "它在磨爪子", eat: "它在吃东西", groom: "它在舔爪子", loaf: "它趴着发呆", cuddle: "它在电视柜上，挨着大玩偶", lounge: "它趴在猫爬架最上面", nap: "它在窝里打盹", treat: "它在吃小鱼干", chase: "它在追毛线球", bat: "它伸爪子去拨", tv: "它在看电视", peek: "它在看你的收藏", hop: "它跳起来了", empty: "碗空了，点一下碗给它添猫粮", sleep: "它在窝里睡觉", watch: "它盯着羽毛", stalk: "它悄悄靠近", crouch: "它要扑了", leap: "它扑过去了", hold: "抓到了，它不肯松口", miss: "没扑到", spent: "它玩累了，趴着歇一会儿", sulk: "老是扑不到，它不玩了，背对着你" })[cat.act] || "";
+  h.mood = () => cat.act === "walk" && cat.then === "sleep" ? "sleepy" : ({ watch: "curious", stalk: "curious", crouch: "amazed", leap: "surprised", hold: "happy", miss: "puzzled", spent: "exhausted", sulk: "annoyed", eat: "content", cuddle: "comfy", lounge: "comfy", nap: "comfy", treat: "happy", chase: "amazed", bat: "curious", hop: "neutral", empty: "sad", box: "happy", sofa: "comfy", fish: "curious", keys: "happy", pop: "amazed" })[cat.act];
+  h.text = () => ({ walk: cat.then === "gone" ? "它要回板子里了" : "它在屋里溜达", sit: "它坐着看你", gaze: room.bird ? "它在盯窗外的小鸟" : "它在看窗外", scratch: "它在磨爪子", eat: "它在吃东西", groom: "它在舔爪子", loaf: "它趴着发呆", cuddle: "它在电视柜上，挨着大玩偶", lounge: "它趴在猫爬架最上面", nap: "它在窝里打盹", treat: room.meal >= 0 && h.names ? `它在吃${h.names[room.meal]}` : "它在吃小鱼干", chase: cat.prey === room.mouse ? "它在追发条老鼠" : "它在追毛线球", box: "它坐在纸箱里", sofa: "它窝在沙发上", fish: "它在看鱼", keys: "它在踩琴键", pop: "它在扑泡泡", bat: "它伸爪子去拨", tv: "它在看电视", peek: "它在看你的收藏", hop: "它跳起来了", empty: "碗空了，点一下碗给它添猫粮", sleep: "它在窝里睡觉", watch: "它盯着羽毛", stalk: "它悄悄靠近", crouch: "它要扑了", leap: "它扑过去了", hold: "抓到了，它不肯松口", miss: "没扑到", spent: "它玩累了，趴着歇一会儿", sulk: "老是扑不到，它不玩了，背对着你" })[cat.act] || "";
   /* 眼睛看哪里，-1..1 */
   h.gaze = (mx, my) => { const p = head(), x = h.wand ? f.x : mx, y = h.wand ? f.y : my; return [lim((x - p[0]) / 220, -1, 1), lim((y - p[1]) / 180, -1, 1)]; };
   h.hit = (x, y) => h.out && cat.act !== "gone" && Math.abs(x - cat.x) < 58 && y > cat.y - cat.z - 130 && y < cat.y - cat.z + 10;
@@ -263,7 +300,7 @@ const small = (() => { const m = {}; return k => { if (!m[k]) { m[k] = document.
 const paths = {}, pathOf = d => paths[d] = paths[d] || new Path2D(d);
 
 /* 新动作借用哪个姿势来画 */
-const POSE = { tv: "gaze", nap: "sleep", treat: "eat", hop: "leap", chase: "walk", lounge: "loaf", peek: "gaze", empty: "sit" };
+const POSE = { tv: "gaze", nap: "sleep", treat: "eat", hop: "leap", chase: "walk", lounge: "loaf", peek: "gaze", empty: "sit", box: "sit", sofa: "loaf", fish: "gaze", keys: "bat", pop: "bat" };
 /* 把猫画成像素精灵：每一层先用圆润的曲线描出来，再取整成像素，最后统一加亮边和暗边 */
 function catSprite(cat, v, t) {
   const look = v.look, solid = v.pat === 5, fur = rgbOf(look[0]), cap = rgbOf(look[1]), bel = rgbOf(look[2]), cl = rgbOf(look[4]);
@@ -397,6 +434,19 @@ function drawMark(g, s, X, Y, t) {
   const put = (o, c) => GLYPH[s.mark].forEach((r, j) => [...r].forEach((k, i) => { if (k !== ".") { g.fillStyle = c || INK[k]; g.fillRect(x + i + o, y + j + o, 1, 1); } }));
   g.globalAlpha = .55; put(1, "#3a1d20"); g.globalAlpha = 1; put(0);
 }
+/* 白天、傍晚、夜里的颜色：整张图乘上 K，算一次存起来 */
+const tints = {};
+function tinted(rooms, n, K) {
+  const im = rooms[n]; if (!im || !im.complete || !im.width) return null; const k = n + K; if (tints[k]) return tints[k];
+  const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const x = c.getContext("2d"); x.drawImage(im, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height); for (let i = 0; i < d.data.length; i += 4) for (let j = 0; j < 3; j++) d.data[i + j] *= K[j]; x.putImageData(d, 0, 0); return tints[k] = c;
+}
+/* 蓝地毯：把红色的地方换成蓝的，花边不变 */
+function blueRug(im, k) {
+  if (!im || !im.complete || !im.width) return null; if (tints["rug" + k]) return tints["rug" + k];
+  const c = document.createElement("canvas"); c.width = PW; c.height = PH; const x = c.getContext("2d"); x.drawImage(im, 0, 0);
+  const d = x.getImageData(92, 126, 146, 50), a = d.data; for (let i = 0; i < a.length; i += 4) { const r = a[i], g = a[i + 1], b = a[i + 2]; if (r > g * 1.5 && b > g * .82) { a[i] = r * .36; a[i + 1] = r * .62; a[i + 2] = Math.min(255, r * .98); } } x.putImageData(d, 92, 126); return tints["rug" + k] = c;
+}
 function drawHouse(g, h, v) {
   const { cat, f, tip } = h, px = n => Math.round(n / 3), rm = h.room, when = v.hour < 6 || v.hour >= 19 ? "night" : v.hour >= 17 ? "dusk" : "day", pic = when === "night" && !rm.lamp ? "dark" : when, room = v.rooms["room-" + pic], doll = v.rooms["doll-" + pic];
   const K = { day: [1, 1, 1], dusk: [1, .84, .74], night: [.5, .5, .7] }[when], N = c => `rgb(${rgbOf(parseInt(c.slice(1), 16)).map((n, i) => Math.round(n * K[i]))})`; /* 会动的东西也跟着天色变 */
@@ -427,21 +477,46 @@ function drawHouse(g, h, v) {
     if (rm.shelf > 0 && room && room.complete) { const b = Math.abs(wob(rm.shelf)); if (b) for (const [x, y, w, k] of [[57, 12, 18, 10], [97, 12, 17, 10], [87, 26, 28, 10], [57, 40, 18, 10]]) g.drawImage(room, x, y, w, k, x, y - b, w, k); }
     if (rm.plant > 0) { if (room && room.complete) g.drawImage(room, 176, 62, 27, 14, 176 + wob(rm.plant), 62, 27, 14); [[180, 0], [192, 3], [199, 6]].forEach(([x, o]) => R(x + Math.sin(rm.plant * 9 + o) * 3, 78 + (1.2 - rm.plant) * 14 + o, 2, 1, N("#7fb865"))); }
   }
-  if (room && room.complete) g.drawImage(room, 0, 0); else R(0, 0, PW, PH, "#b9793f");
-  drawProps();
+  /* 买来的家具。base 是贴地的那条线：比猫靠前的在猫后面再画一遍 */
+  const own = h.own, big = (n, x, y, sy = 0) => { const i = tinted(v.rooms, "big-" + n, K); if (i) g.drawImage(i, 0, sy, i.width, i.height - sy, x, y + sy, i.width, i.height - sy); };
+  function furniture(front) {
+    const show = base => front ? base * 3 > cat.y && !(cat.perch && cat.perch[1] >= base * 3 - 14) : true;
+    if (own[10] && show(107)) { if (!front) shade(142, 107, 13); big("tank", 128, 76); [["#f08a3c", 5, 86], ["#f2c14a", 13, 90]].forEach(([c, s, y], i) => { const u = (T * .5 + s * 3) % 28, x = 132 + (u > 14 ? 28 - u : u), q = u > 14 ? -1 : 1; R(x, y, 4, 2, N(c)); R(x - (q > 0 ? 1 : -4), y - (T >> 1 & 1), 1, 3, N(c)); }); }
+    if (own[4]) { if (!front) shade(100, 125, 15); if (!front) big("box", 84, 104); else if (cat.act === "box" || cat.y < 375) big("box", 84, 104, cat.act === "box" ? 6 : 0); }
+    if (own[7] && show(122)) { if (!front) shade(261, 122, 20); big("piano", 240, 98); }
+    if (own[6] && show(127)) { if (!front) shade(302, 127, 9); const i = tinted(v.rooms, "items", K); if (i) g.drawImage(i, 120, 0, 20, 20, 292, 108, 20, 20); }
+    if (own[9] && show(162)) { if (!front) shade(286, 162, 23); big("sofa", 262, 132); }
+  }
+  function lights() {
+    for (let k = 0; k < 4; k++) for (let i = 0; i < 38; i++) { const x = 118 + k * 38 + i, y = 1 + Math.round(5 * Math.sin(i / 38 * Math.PI)); R(x, y, 1, 1, N("#5a4a3c")); if (i % 9 === 5) { const n = k * 4 + (i - 5) / 9, on = rm.lights && (n + (T >> 3)) % 3; if (rm.lights) { g.fillStyle = "rgba(255,214,120,.2)"; g.fillRect(x - 2, y, 5, 6); g.fillRect(x - 1, y - 1, 3, 8); } R(x, y + 1, 1, 1, N("#5a4a3c")); R(x - 1, y + 2, 3, 2, rm.lights ? on ? "#ffe08a" : "#fff6c8" : N("#b8a988")); R(x, y + 4, 1, 1, rm.lights ? "#ffb95a" : N("#8f8268")); } }
+  }
+  function mouse() {
+    const m = rm.mouse, x = px(m.x), y = px(m.y), q = m.vx < 0 ? -1 : 1, i = tinted(v.rooms, "items", K); if (!i) return;
+    shade(x, y, 7); g.save(); g.translate(x, 0); g.scale(q, 1); g.drawImage(i, 100, 0, 20, 20, -10, y - 17 - (m.run > 0 ? T & 1 : 0), 20, 20); g.restore();
+  }
+  const base = own[11] && blueRug(room, pic) || room;
+  if (base && base.complete !== false && base.width) g.drawImage(base, 0, 0); else R(0, 0, PW, PH, "#b9793f");
+  if (own[8]) lights();
+  drawProps(); furniture(false);
   v.gifts.forEach((n, i) => n && !(rm.toy && rm.toy.i === i && cat.act === "bat") && sprite(GIFTPX[i], GIFTX[i % 6], (i < 6 ? 64 : 78) - GIFTPX[i].length));
   const front = rm.yarn.y > cat.y; if (!front) yarn();
+  const mf = rm.mouse.y > cat.y; if (own[5] && !mf) mouse();
   if (v.away) { shade(163, 156, 17); R(148, 138, 30, 18, "#c9b68e"); R(147, 137, 30, 18, "#fff6dc"); R(151, 141, 16, 1, "#6b3f24"); R(151, 144, 21, 1, "#6b3f24"); R(151, 147, 9, 1, "#6b3f24"); R(167, 149, 4, 3, "#c2524a"); [166, 168, 170, 172].forEach((x, i) => R(x, i % 3 ? 146 : 147, 1, 2, "#c2524a")); }
   if (h.out && cat.act !== "gone") {
     const t = Math.floor(h.clock * 12) / 12, s = catSprite(cat, v, t), c = small("cat"), X = px(cat.x), Y = px(cat.y - cat.z), bed = POSE[cat.act] === "sleep" || cat.act === "sleep";
     if (!bed && !cat.perch) shade(X, px(cat.y), Math.max(5, Math.round(14 - cat.z / 30)));
     c.cx.putImageData(new ImageData(s.data, CS, CS), 0, 0); g.drawImage(c, X - OX, Y - OY + 1);
     if (bed && room && room.complete) g.drawImage(room, 14, 149, 72, 14, 14, 149, 72, 14);
-    drawMark(g, s, X, Y, t);
-    if (cat.act === "treat") { const n = Math.max(0, 4 - Math.floor(cat.t)); R(X + cat.dir * 14 - 3, Y - 2, n + 3, 3, N("#e9a04c")); R(X + cat.dir * 14 - 5, Y - 3, 2, 5, N("#c8702c")); }
+    drawOutfit(g, v.wear, s, X, Y, cat.dir);
+    furniture(true); drawMark(g, s, X, Y, t);
+    if (cat.act === "keys") [0, 1, 2].forEach(k => { const u = (h.clock * .8 + k / 3) % 1, x = X - 14 + k * 13 + Math.sin(u * 6) * 2, y = Y - 34 - u * 16; R(x, y, 1, 6, "#fff6dc"); R(x - 2, y + 5, 3, 2, "#fff6dc"); R(x + 1, y, 2, 2, "#fff6dc"); });
+    if (cat.act === "treat" && rm.meal >= 0) { const q = Math.min(3, Math.floor(cat.t)); g.save(); g.beginPath(); g.rect(X + cat.dir * 16 - 10 + q * 5, Y - 18, 20, 22); g.clip(); drawItem(g, v.rooms, rm.meal, X + cat.dir * 16 - 10, Y - 15); g.restore(); }
+    else if (cat.act === "treat") { const n = Math.max(0, 4 - Math.floor(cat.t)); R(X + cat.dir * 14 - 3, Y - 2, n + 3, 3, N("#e9a04c")); R(X + cat.dir * 14 - 5, Y - 3, 2, 5, N("#c8702c")); }
     if (cat.act === "bat" && rm.toy) sprite(GIFTPX[rm.toy.i], X + cat.dir * 13 + Math.round(Math.sin(cat.t * 13) * 2), Y - GIFTPX[rm.toy.i].length + 1);
   }
   if (front) yarn();
+  if (own[5] && mf) mouse();
+  if (rm.bubbles > 0) for (let i = 0; i < 9; i++) { const u = ((h.clock * .28 + i / 9) % 1), x = 306 - u * (26 + i * 5) + Math.sin(u * 9 + i) * 4, y = 110 - u * 62, q = 2 + i % 3; if (rm.bubbles < u * 3) continue; for (let a = 0; a < 12; a++) R(x + Math.cos(a * .524) * q, y + Math.sin(a * .524) * q, 1, 1, "#d8f3fa"); R(x - 1, y - 1, 1, 1, "#ffffff"); }
   if (rm.curtain && when === "day") { g.fillStyle = "rgba(34,20,58,.28)"; g.fillRect(0, 0, PW, PH); }
   if (h.over && !h.wand && h.over[3]) { const [, x, y, w, b] = h.over, c = "#fff6dc"; [[x - 2, y - 2, 1, 1], [x + w + 1, y - 2, -1, 1], [x - 2, y + b + 1, 1, -1], [x + w + 1, y + b + 1, -1, -1]].forEach(([a, e, sx, sy]) => { for (let i = 0; i < 4; i++) { R(a + i * sx, e, 1, 1, c); R(a, e + i * sy, 1, 1, c); } }); }
   if (h.wand) {
@@ -460,4 +535,4 @@ function drawNest(g, wand, ang) {
   [[150, 120], [205, 88], [262, 116], [318, 84]].forEach(([x, y]) => { E(x, y, 11, 9, "#6f7d94"); [-11, -4, 4, 11].forEach((d, i) => E(x + d, y - (i % 3 ? 15 : 10), 4, 5, "#6f7d94")); });
   if (wand) { g.save(); g.translate(233, 200); g.rotate(ang); g.strokeStyle = "#fff"; g.lineWidth = 4; g.beginPath(); g.moveTo(0, -60); g.lineTo(0, 20); g.stroke(); E(-14, 48, 13, 34, "#e2566f"); E(14, 48, 13, 34, "#ffd34d"); E(0, 54, 13, 38, "#4aa3df"); g.restore(); }
 }
-if (typeof module !== "undefined") module.exports = { makeHouse, HW, HH, PLANE, ROPE, SPOT, HOT };
+if (typeof module !== "undefined") module.exports = { makeHouse, HW, HH, PLANE, ROPE, SPOT, HOT, FURN };

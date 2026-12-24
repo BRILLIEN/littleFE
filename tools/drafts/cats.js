@@ -1,4 +1,0 @@
-const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const S=process.argv[2];const p=await b.newPage();await p.goto('file:///home/user/littlefe/web/index.html');await p.waitForTimeout(800);
-const o=await p.evaluate(()=>{const look=JSON.parse(document.getElementById('code').value),r={};const f=(n,act,step,mood,t=1.2)=>{const c=document.createElement('canvas');c.width=c.height=CS;const s=catSprite({x:0,y:0,z:0,dir:1,act,t,step,rot:0,stam:1,row:0},{look,mood,gaze:[.4,0],pat:look[8]},t);c.getContext('2d').putImageData(new ImageData(s.data,CS,CS),0,0);r[n]=c.toDataURL()};
-for(let i=0;i<6;i++)f('cw'+i,'walk',i*Math.PI/3,'happy',i/6);f('csit','sit',0,'neutral');f('cwow','sit',0,'surprised');f('cclosed','sit',0,'happy');return r});
-for(const k in o)require('fs').writeFileSync(S+'/hu/'+k+'.png',Buffer.from(o[k].split(',')[1],'base64'));await b.close()})()

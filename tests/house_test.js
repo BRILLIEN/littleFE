@@ -1,4 +1,4 @@
-const { makeHouse, HW, PLANE, ROPE, SPOT, HOT } = require("../web/house.js");
+const { makeHouse, HW, PLANE, ROPE, SPOT, HOT, FURN } = require("../web/house.js");
 let n = 0, fails = 0;
 const ok = (x, m) => { n++; if (!x && fails++ < 15) console.log("FAIL", m, new Error().stack.split("\n")[2].trim()); };
 const rng = s => () => ((s = s * 48271 % 2147483647) / 2147483647);
@@ -51,6 +51,18 @@ for (let s = 1; s <= 6; s++) for (const [k, want] of Object.entries(WANT)) {
   for (let i = 0; i < 4; i++) { h.poke(...at("fridge")); run(h, 6); } ok(h.poke(...at("fridge")).includes("够了"), "小鱼干有限量");
   h.room.food = 0; h.poke(...at("bowl")); ok(h.room.food === 3, "添粮"); const y = h.room.yarn; for (let i = 0; i < 20; i++) { h.poke(y.x - 3, y.y); run(h, 1); ok(y.x >= 40 && y.x <= HW - 40 && y.y >= 345 && y.y <= 515, "毛线球不出界"); }
   const seen = run(h, 600); ok(["gaze", "lounge", "cuddle", "tv", "chase", "bat", "hop"].every(a => seen.has(a)), "自己也会用家具 " + [...seen]); ok(seen.has("empty"), "碗会空"); }
+/* 买来的东西 */
+const NEW = { box: "box", sofa: "sofa", tank: "fish", piano: "keys", bubble: "pop", mouse: "chase" };
+for (let s = 1; s <= 6; s++) for (const [k, want] of Object.entries(NEW)) {
+  const h = makeHouse(rng(s * 6007)); h.enter(); run(h, 4 + s); const q = FURN.find(b => b[1] === k), p = q ? [(q[2] + q[4] / 2) * 3, (q[3] + q[5] / 2) * 3] : [h.room.mouse.x, h.room.mouse.y];
+  ok((h.spot(...p) || [])[0] !== k, "没买就没有 " + k); h.own = Array(16).fill(1); ok(h.spot(...p)[0] === k, "买了能点 " + k); h.poke(...p);
+  const seen = run(h, k === "mouse" ? 1 : 7); ok(seen.has(want), `点 ${k} 应该 ${want}：` + [...seen]);
+  h.setWand(true); run(h, 2, swing); ok(!h.cat.perch && h.cat.act !== want, "拿起逗猫棒就过来 " + k); h.setWand(false); h.poke(...p); run(h, 4);
+  run(h, 14, null, { asleep: true }); ok(h.cat.act === "sleep" && h.cat.z === 0 && h.cat.x === SPOT.bed[0], "困了回窝 " + k); run(h, 1); h.poke(...p); run(h, 5); h.leave(); run(h, 14); ok(!h.out, "接得回去 " + k);
+}
+{ const h = makeHouse(rng(8)); let food = [2, 0]; h.pantry = () => food.length ? food.shift() : -1; h.names = ["小鱼干", "猫条", "鲷鱼烧", "罐头"]; h.enter(); run(h, 8);
+  h.poke(...at("fridge")); run(h, 5); ok(h.room.meal === 2 && food.length === 1, "吃买来的"); run(h, 5); h.poke(...at("fridge")); run(h, 9); ok(h.poke(...at("fridge")).includes("空了"), "冰箱空了");
+  h.own = Array(16).fill(1); const m = h.room.mouse; const seen = run(h, 500); ok(["box", "sofa", "fish", "keys", "chase"].every(a => seen.has(a)), "自己会用买来的 " + [...seen]); ok(m.x >= 60 && m.x <= HW - 60 && m.y >= 350 && m.y <= 512, "老鼠不出界"); }
 /* 羽毛贴地慢慢拖：该很好抓。一直甩很快很高：容易扑空，会赌气 */
 let easy = 0, sulk = false;
 for (let s = 1; s <= 8; s++) {

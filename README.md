@@ -10,10 +10,10 @@
 
 | 路径 | 内容 |
 |---|---|
-| `core/` | 每日打卡规则、猫的自主行为和成长，纯 C，固件和网页共用 |
+| `core/` | 每日打卡规则、猫的自主行为、成长和商店，纯 C，固件和网页共用 |
 | `face/` | 整屏猫脸：外貌、表情、动画，纯 C |
-| `web/index.html` | 捏脸、时间快进和小屋网页，用浏览器直接打开 |
-| `web/art/` | 像素小屋的背景图，由 `tools/room.py` 生成（需要 Pillow） |
+| `web/index.html` | 捏脸、时间快进、小屋和逛街网页，用浏览器直接打开 |
+| `web/art/` | 像素图，由 `tools/room.py`（小屋）和 `tools/street.py`（商店街和商品）生成（需要 Pillow） |
 | `tests/` | 测试 |
 | `docs/design.md` | 功能设计和待办 |
 
@@ -23,7 +23,7 @@
 make test
 ```
 
-需要 `gcc` 和 `make`。小屋玩法的测试是 `make test-web`，需要 `node`。
+需要 `gcc` 和 `make`。小屋和逛街的测试是 `make test-web`，需要 `node`。
 
 改了 `face/`、`core/` 或 `web/` 之后重新生成网页：
 

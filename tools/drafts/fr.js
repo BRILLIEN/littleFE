@@ -1,2 +1,0 @@
-const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const S=process.argv[2];const p=await b.newPage();await p.goto('file:///home/user/littlefe/web/index.html');await p.waitForTimeout(700);
-const o=await p.evaluate(()=>FR.map((f,i)=>{const c=document.createElement('canvas');c.width=c.height=32;drawFriend(c.getContext('2d'),i,16,30,0);return c.toDataURL()}));o.forEach((u,i)=>require('fs').writeFileSync(S+'/fm/f'+i+'.png',Buffer.from(u.split(',')[1],'base64')));await b.close()})()

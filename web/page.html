@@ -37,8 +37,7 @@ h3{font-size:14px;margin:16px 0 8px;font-weight:600}
 #wear button.lock{color:var(--dim);border-style:dashed}#wear small{display:block;font-size:12px;color:var(--dim)}#wear button[aria-pressed=true] small{color:inherit}
 #feats{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))!important}#feats small{display:block}
 #gifts,#feats{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;font-size:13px;text-align:center}#gifts span,#feats span{border:1px dashed var(--line);border-radius:6px;padding:6px 2px;color:var(--dim)}
-#friends{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;font-size:13px;text-align:center}#friends span{border:1px dashed var(--line);padding:6px 2px;color:var(--dim)}#friends canvas{display:block;margin:0 auto 4px;image-rendering:pixelated;width:48px;height:40px;border-radius:0}#friends .g{border-style:solid;color:var(--ink)}
-#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}#cards figure{margin:0;font-size:13px;text-align:center}#cards canvas,#cards i{display:block;width:100%;aspect-ratio:16/9;border:3px solid #fff6dc;outline:1px solid #7b4a2b;border-radius:0;image-rendering:pixelated;margin-bottom:5px;box-sizing:border-box}#cards i{display:grid;place-items:center;font-style:normal;border:1px dashed var(--line);outline:0;color:var(--dim)}
+#bag{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:6px;font-size:13px;text-align:center}#bag>*{border:1px dashed var(--line);padding:6px 2px;color:var(--dim);background:none;box-shadow:none;font:inherit}#bag canvas{display:block;margin:0 auto 4px;image-rendering:pixelated;width:40px;height:40px;border-radius:0}#bag .g{border-style:solid;color:var(--ink)}#bag [aria-pressed=true]{border:2px solid #7b4a2b;background:var(--line)}#bag :not(.g) canvas{opacity:.3}
 #gifts .g,#feats .g{border-style:solid;color:var(--ink)}#gifts .t1{border-color:#4a7598}#gifts .t2{border-color:#c8961e;border-width:2px;padding:5px 1px}
 #house{max-width:1080px;margin:20px auto 0;padding:0 16px}#house[hidden]{display:none}#house canvas{border-radius:0;cursor:default;border:4px solid #5a3320;box-shadow:0 0 0 4px #a86c3f,0 0 0 8px #5a3320;margin:8px 0;image-rendering:pixelated}#house.wand canvas{cursor:none!important}#hh{font-size:14px;opacity:.75}#hs{font-size:16px;color:var(--ink);margin:0;flex:1 1 200px}
 .stage .chips{justify-content:center;margin-top:12px}
@@ -49,7 +48,7 @@ button{border-width:2px;box-shadow:inset 0 -3px 0 var(--line)}button[aria-presse
 </style>
 </head>
 <body>
-<div id="house" hidden><canvas id="hc" width="960" height="540" aria-label="猫的小屋"></canvas><div class="row"><p id="hs" role="status"></p><span id="hh">家具都可以点</span><button id="wand" aria-pressed="false">拿起逗猫棒</button><button id="trek">出门探险</button><button id="more" hidden>模拟走 2000 步</button><button id="home">接它回板子</button></div></div>
+<div id="house" hidden><canvas id="hc" width="960" height="540" aria-label="猫的小屋"></canvas><div class="row"><p id="hs" role="status"></p><span id="hh">家具都可以点</span><button id="wand" aria-pressed="false">拿起逗猫棒</button><button id="trek">去逛街</button><button id="buy" hidden></button><button id="more" hidden>模拟走 2000 步</button><button id="home">接它回板子</button></div></div>
 <main>
 <div class="stage">
 <h1>littleFE 捏脸</h1>
@@ -74,10 +73,9 @@ button{border-width:2px;box-shadow:inset 0 -3px 0 var(--line)}button[aria-presse
 <h3>配饰和特殊花纹</h3><div class="chips" id="wear"></div><p>虚线的还没解锁，点一下可以试看 4 秒。</p>
 <h3 id="gh"></h3><div id="gifts"></div>
 </section>
-<section><h2>探险</h2>
-<div class="now"><span id="tplace"></span><span id="tbank"></span></div><p id="tnote"></p>
-<h3 id="tph"></h3><div id="cards"></div>
-<h3 id="tfh"></h3><div id="friends"></div>
+<section><h2>钱包和买来的东西</h2>
+<div class="now"><span id="coins"></span><span id="pocket"></span></div><p id="wnote"></p>
+<div id="bag"></div><p>买来的衣服点一下就能穿脱，只在网页里显示。</p>
 </section>
 <section><h2>毛色</h2><div class="chips" id="presets"></div></section>
 <section><h2>表情</h2><div class="chips" id="moods"></div></section>
@@ -135,7 +133,7 @@ $("load").onclick=()=>{let a;try{a=JSON.parse($("code").value)}catch{}if(!valid(
 strip();
 const rooms={};await Promise.all(Object.keys(ROOMS).map(k=>{rooms[k]=new Image();rooms[k].src=ROOMS[k];return rooms[k].decode().catch(()=>{})}));
 const cv=$("cv"),ctx=cv.getContext("2d"),fc=document.createElement("canvas"),fx=fc.getContext("2d");fc.width=fc.height=466;
-const hs=makeHouse(),tk=makeTrek({walk:n=>{const k=w.t_walk(n);return k?{kind:k,id:w.t_id(),fresh:!!w.t_fresh()}:null},bank:()=>w.t_bank(),pos:()=>w.t_pos()}),hc=$("hc"),hx=hc.getContext("2d");let mx=480,my=300,rubH=0,houseOn=false,trekOn=false;const petMood=()=>trekOn?tk.mood():hs.mood();
+const hs=makeHouse(),tk=makeStreet({buy:i=>{const k=w.s_buy(i);if(k<2&&i>=12&&w.s_worn()!==i)w.s_wear(i);return k},treat:()=>w.s_treat(),canTreat:()=>!!w.s_can_treat(),wish:()=>w.s_wish(),coins:()=>w.s_coins(),price:i=>w.s_price(i),full:i=>!!w.s_full(i)}),INAME=[...Array(w.s_items()).keys()].map(i=>str(w.s_name(i))),hc=$("hc"),hx=hc.getContext("2d");let mx=480,my=300,rubH=0,houseOn=false,trekOn=false;const petMood=()=>trekOn?tk.mood():hs.mood();hs.pantry=()=>w.s_eat();hs.names=INAME;
 const idx=n=>Object.keys(CN).indexOf(n);
 const react=(n,s)=>{if(!manual)return;over=idx(n);until=performance.now()+s*1000;w.mood(over)};
 let rub=0,lx=0,ly=0,taps=0,tapT=0;
@@ -172,7 +170,7 @@ function growEvents(){let k;while(k=w.g_event()){const id=w.g_id();
   if(k===4)log(`它叼回来一件${TIER[w.g_gift_tier(id)]}礼物：${str(w.g_gift_name(id))}`+(w.g_fresh()?"，第一次收到":"，重复的换成 3 点成长值"))}}
 function log(t){const s=stamp(),li=document.createElement("li"),tm=document.createElement("time"),sp=document.createElement("span");tm.textContent=`第${s.d-day0+1}天 ${pad(s.h)}:${pad(s.m)}`;sp.textContent=t;li.append(tm,sp);$("log").prepend(li);while($("log").children.length>150)$("log").lastChild.remove()}
 function drain(){const s=w.b_say();if(s&&SAY[s]){log(SAY[s]);if(speed>60&&s!==7&&(speed<86400||s===5||s===6))hold=performance.now()+(s===5||s===6?2500:s===4?1200:speed>3600?250:900)}growEvents();return s}
-function show(){drawGrowth();drawTrekInfo();if(manual)return;w.b_show(hs.out&&petMood()?idx(petMood()):-1);const s=stamp(),why=w.b_why(),mood=CN[hs.out&&why!==6&&petMood()||Object.keys(CN)[w.b_mood()]],u=w.b_usual();
+function show(){drawGrowth();drawBag();if(manual)return;w.b_show(hs.out&&petMood()?idx(petMood()):-1);const s=stamp(),why=w.b_why(),mood=CN[hs.out&&why!==6&&petMood()||Object.keys(CN)[w.b_mood()]],u=w.b_usual();
  $("when").textContent=`第 ${s.d-day0+1} 天 周${s.wd} ${pad(s.h)}:${pad(s.m)}`;$("feel").textContent=why===6?"不在家":mood;
  $("state").textContent=(WHY[why]?WHY[why]+"。":"")+`今天 ${w.b_today_steps()} 步，进度 ${Math.round(w.b_progress()*100)}%。连续 ${w.b_streak()} 天。性格：${TRAIT[w.b_trait()]}`+(u>=0?`。记得你常在 ${u} 点运动`:"")+(why===6?"。走满 6000 步再做一项运动，就能找回它。":"");
  const cal=[6,5,4,3,2,1,0].map(b=>w.b_day(b)),k=cal.join()+s.d;if(k!==seen){seen=k;$("cal").replaceChildren(...cal.map((v,i)=>{const e=document.createElement("span"),d=s.d-6+i;e.textContent=v<0?"·":"周"+WD[d%7];if(v>0||v===0&&i<6&&d>day0)e.className="d"+v;e.title=["漏了","完成","休息"][v]||"";return e}))}}
@@ -186,21 +184,20 @@ const act=(n,f)=>{const b=document.createElement("button");b.textContent=n;b.onc
 act("走 2000 步",()=>{w.b_steps(2000);log("你走了 2000 步")});
 EX.forEach((n,i)=>{if(i<3)act(`${n} ${EXN[i]} 个`,()=>{w.b_exercise(i,EXN[i]);log(`你做了 ${EXN[i]} 个${n}`)})});
 act("用休息卡",()=>log(w.b_rest()?"你用了本周的休息卡":"休息卡用不了：这周用过了，或今天已完成"));
-function restart(){const d=new Date(),now=Math.floor(Date.now()/1000)-d.getTimezoneOffset()*60;w.b_start(Math.floor(now/86400)*86400+9*3600,(Math.random()*1e9|0)+1);day0=stamp().d;seen=gseen=tseen="";tk.reset();strip();changed();w.apply();hold=0;carry=0;$("log").replaceChildren();log("它来到你家");setSpeed(speed||1)}
+function restart(){const d=new Date(),now=Math.floor(Date.now()/1000)-d.getTimezoneOffset()*60;w.b_start(Math.floor(now/86400)*86400+9*3600,(Math.random()*1e9|0)+1);day0=stamp().d;seen=gseen=bseen="";if(trekOn)setTrek(false);strip();changed();w.apply();hold=0;carry=0;$("log").replaceChildren();log("它来到你家");setSpeed(speed||1)}
 /* 自动主人：按小时走路，18 点做运动；"三天打鱼"练 3 天歇 5 天 */
 function owner(h){const d=stamp().d-day0,on=ownerMode===1||ownerMode===2&&d%8<3;if(!on)return;
  if(h===12)w.b_steps(2500);if(h===18){w.b_steps(3600);w.b_exercise(d%3?0:1,30)}if(h>9&&h<22&&h!==12&&h!==18)w.b_steps(60)}
 function live(dt){if(manual||!speed||performance.now()<hold)return;carry+=dt*speed;
- while(carry>=1){const n=Math.min(60,Math.floor(carry)),h=stamp().h;w.b_step(n);carry-=n;const k=stamp().h;if(k!==h)owner(k);drain();if(performance.now()<hold){carry=0;break}}
+ while(carry>=1){const n=Math.min(60,Math.floor(carry)),h=stamp().h;w.b_step(n);carry-=n;const k=stamp().h;if(k!==h){owner(k);if(k===15&&!trekOn&&w.b_why()!==6&&!w.b_asleep()){const id=w.s_treat();if(id>=0)log(`它自己拿零花钱买了${INAME[id]}，吃掉了`)}}drain();if(performance.now()<hold){carry=0;break}}
  show()}
-/* 探险的见闻：明信片和路上的朋友 */
-let tseen="";
-function drawTrekInfo(){const b=w.t_bank(),p=w.t_pos(),np=w.t_places(),nf=w.t_friends();let sm=0,mm=0;for(let i=0;i<np;i++)sm|=w.t_seen(i)<<i;for(let i=0;i<nf;i++)mm|=w.t_met(i)<<i;
- const k=[b,p,sm,mm].join();if(k===tseen)return;tseen=k;const cnt=x=>x.toString(2).replace(/0/g,"").length;
- $("tplace").textContent=`在${str(w.t_place_name(Math.floor(p/1e4)%np))}`;$("tbank").textContent=`攒了 ${b} 步`;$("tnote").textContent=`一共走了 ${p} 步。你走多少，它就能走多少，不会过期，最多攒 6 万步。`;
- const ck=sm+"/"+mm;if($("cards").dataset.k===ck)return;$("cards").dataset.k=ck;$("tph").textContent=`明信片 ${cnt(sm)}/${np}`;$("tfh").textContent=`路上的朋友 ${cnt(mm)}/${nf}`;
- $("cards").replaceChildren(...[...Array(np).keys()].map(i=>{const fg=document.createElement("figure"),ok=sm>>i&1,e=document.createElement(ok?"canvas":"i");if(ok){e.width=PW;e.height=PH;drawScene(e.getContext("2d"),rooms,i,[0,30,0,560,0,300][i]);e.setAttribute("aria-label",str(w.t_place_name(i)))}else e.textContent="？";fg.append(e,ok?str(w.t_place_name(i)):"还没到");return fg}));
- $("friends").replaceChildren(...[...Array(nf).keys()].map(i=>{const s=document.createElement("span"),ok=mm>>i&1;if(ok){const c=document.createElement("canvas");c.width=24;c.height=20;drawFriend(c.getContext("2d"),i,12,19,0);s.className="g";s.append(c,str(w.t_friend_name(i)))}else s.textContent="？";return s}))}
+/* 钱包、买来的东西 */
+let bseen="";
+function drawBag(){const n=INAME.length,wi=w.s_wish(),k=[w.s_coins(),w.s_pocket(),wi,w.s_worn(),...INAME.map((_,i)=>w.s_have(i))].join();if(k===bseen)return;bseen=k;
+ $("coins").textContent=`${w.s_coins()} 金币`;$("pocket").textContent=`它的零花钱 ${w.s_pocket()}`;
+ $("wnote").textContent=`每走 100 步得 1 枚金币，当天打卡完成再得 20 枚。你每赚 10 枚，它另得 1 枚零花钱，会自己去买零食。`+(wi<0?"它今天的愿望实现了。":`它今天想要${INAME[wi]}。`);
+ $("bag").replaceChildren(...INAME.map((nm,i)=>{const c=w.s_have(i),e=document.createElement(i>=12&&c?"button":"span"),q=document.createElement("canvas");q.width=q.height=20;drawItem(q.getContext("2d"),rooms,i,0,0);if(c)e.className="g";
+  e.append(q,nm+(i<4&&c?" ×"+c:""));if(!c){const m=document.createElement("small");m.textContent=` ${w.s_price(i)}`;e.append(m)}if(i>=12&&c){e.setAttribute("aria-pressed",w.s_worn()===i);e.onclick=()=>{w.s_wear(i);drawBag()}}return e}))}
 restart();
 /* ---------- 小屋 ---------- */
 const low=document.createElement("canvas");low.width=PW;low.height=PH;
@@ -211,32 +208,34 @@ $("home").onclick=()=>{if(trekOn){setTrek(false);hs.out=false;home()}else if(hs.
 function home(){houseOn=false;$("house").hidden=true;$("goout").disabled=false;$("tip").textContent="移动指针它会看你。按住来回抚摸会开心，点它会疼。";setWand(false)}
 function setWand(on){if(on&&asleepNow()){$("hs").textContent="它睡着了，点它可以叫醒";hs.note=performance.now()+2500;return}
  if(on&&hs.cat.act==="gone")return;if(on&&(manual||speed!==1))setSpeed(1);if(on!==hs.wand)hs.setWand(on)}
-function setTrek(on){trekOn=on;hs.over=tk.over=null;hs.note=0;$("trek").textContent=on?"回小屋":"出门探险";$("wand").hidden=on;$("more").hidden=!on;$("hh").textContent=on?"路上的东西可以点":"家具都可以点";hc.style.cursor="default"}
-$("trek").onclick=()=>{if(trekOn){setTrek(false);hs.enter();return}
- const no=t=>{$("hs").textContent=t;hs.note=performance.now()+3000};if(hs.cat.act==="gone")return;if(asleepNow())return no("它睡着了，等它醒了再出门");if(manual||speed!==1)setSpeed(1);
+function setTrek(on){trekOn=on;hs.over=tk.over=null;hs.note=0;$("trek").textContent=on?"回小屋":"去逛街";$("wand").hidden=on;$("more").hidden=!on;$("buy").hidden=true;$("hh").textContent=on?"点店铺进去，点两次买下":"家具都可以点";hc.style.cursor="default"}
+$("buy").onclick=()=>buyIt();
+function buyIt(){const k=tk.buy();if(k===2){$("hs").textContent=`钱不够，还差 ${w.s_price(tk.sel)-w.s_coins()} 币。多走走就有了`;hs.note=performance.now()+2500}}
+$("trek").onclick=()=>{if(trekOn&&tk.mode==="shop"){tk.back();return}if(trekOn){setTrek(false);hs.enter();return}
+ const no=t=>{$("hs").textContent=t;hs.note=performance.now()+3000};if(hs.cat.act==="gone")return;if(asleepNow())return no("它睡着了，等它醒了再去逛街");if(manual||speed!==1)setSpeed(1);
  setWand(false);tk.start();setTrek(true)};
 $("more").onclick=()=>{if(manual)setSpeed(1);w.b_steps(2000);log("你走了 2000 步");w.b_step(1);drain();show()};
 $("wand").onclick=()=>setWand(!hs.wand);
 const hat=e=>{const r=hc.getBoundingClientRect();return[(e.clientX-r.left)/r.width*HW,(e.clientY-r.top)/r.height*HH]};
 hc.onpointermove=e=>{const[x,y]=hat(e);if(trekOn){mx=x;my=y;tk.over=e.pointerType==="touch"?null:tk.spot(x/3,y/3);hc.style.cursor=tk.over?"pointer":"default";return}if(e.buttons&&!hs.wand&&hs.hit(x,y)){rubH+=Math.hypot(x-mx,y-my);if(rubH>160){rubH=0;w.b_stroke();drain();show()}}mx=x;my=y;if(hs.wand)hs.aim(x,y);else{const c=hs.hit(x,y);hs.over=c||e.pointerType==="touch"?null:hs.spot(x,y);hc.style.cursor=c||hs.over?"pointer":"default"}};
 hc.onpointerleave=()=>{hs.over=tk.over=null};
-hc.onpointerdown=e=>{[mx,my]=hat(e);hc.setPointerCapture(e.pointerId);if(trekOn){if(tk.click(mx/3,my/3)==="cat"){w.b_stroke();drain();show()}return}if(hs.wand)hs.aim(mx,my);else if(hs.hit(mx,my)){w.b_stroke();drain();show()}
+hc.onpointerdown=e=>{[mx,my]=hat(e);hc.setPointerCapture(e.pointerId);if(trekOn){const sel=tk.sel,at=tk.spot(mx/3,my/3);if(at&&at[0]==="item"&&at[5]===sel){if(!tk.asleep)buyIt()}else if(tk.click(mx/3,my/3)==="cat"){w.b_stroke();drain();show()}return}if(hs.wand)hs.aim(mx,my);else if(hs.hit(mx,my)){w.b_stroke();drain();show()}
  else{const gs=[],nm=[];for(let i=0;i<w.g_gifts();i++){gs.push(w.g_gift(i));nm.push(str(w.g_gift_name(i)))}const s=hs.poke(mx,my,gs,nm);hs.over=null;if(s){$("hs").textContent=s;hs.note=performance.now()+3500}}};
 function drawAll(dt){
  if(trekOn&&w.b_why()===6)setTrek(false);
  if(houseOn&&trekOn){tk.update(dt,{asleep:asleepNow()});
-  for(const e of tk.events.splice(0)){const n=e.kind===1?str(w.t_place_name(e.id)):e.kind===2?str(w.t_friend_name(e.id)):str(w.g_gift_name(e.id));e.name=n;
-   log(e.kind===1?`探险到了${n}`+(e.fresh?"，得到一张明信片，成长值 +10":""):e.kind===2?`路上遇到${n}`+(e.fresh?"，成为新朋友，成长值 +3":""):`它在路上捡到${n}`+(e.fresh?"，第一次收到":"，重复的换成 3 点成长值"));if(w.b_play())log("你陪它出门探险，成长值 +3");drain()}
+  for(const e of tk.events.splice(0)){const n=INAME[e.id];log(e.kind==="treat"?`它拿自己的零花钱买了${n}，当场吃掉了`:`买了${n}，花了 ${w.s_price(e.id)} 币`+(e.wish?"。正是它想要的，成长值 +5":""));if(e.kind==="buy"&&w.b_play())log("你陪它逛街，成长值 +3");drain()}
   if(!manual&&speed)show();const n=Math.max(1,Math.ceil((devicePixelRatio||1)*hc.clientWidth/PW-.05));if(hc.width!==PW*n){hc.width=PW*n;hc.height=PH*n}
-  w.look_at(.8,0,.3);drawTrek(low.getContext("2d"),tk,{look:look(),mood:tk.mood()||Object.keys(CN)[w.b_mood()],gaze:tk.gaze(),hour:stamp().h,pat:look()[8],rooms,seen:i=>w.t_seen(i)});hx.imageSmoothingEnabled=false;hx.drawImage(low,0,0,hc.width,hc.height);
-  if(!(hs.note>performance.now())){const s=tk.text(str(w.t_place_name(tk.place())));if($("hs").textContent!==s)$("hs").textContent=s}}
- else if(houseOn){const away=w.b_why()===6;hs.update(dt,{asleep:asleepNow(),away,fast:speed>=3600});
+  w.look_at(.8,0,.3);drawStreet(low.getContext("2d"),tk,{look:look(),mood:tk.mood(),gaze:tk.gaze(),hour:stamp().h,pat:look()[8],rooms,wear:w.s_worn(),coins:w.s_coins(),price:i=>w.s_price(i),full:i=>w.s_full(i)});hx.imageSmoothingEnabled=false;hx.drawImage(low,0,0,hc.width,hc.height);
+  $("trek").textContent=tk.mode==="shop"?"回街上":"回小屋";$("buy").hidden=tk.sel<0||!!w.s_full(tk.sel);if(tk.sel>=0)$("buy").textContent=`买下，${w.s_price(tk.sel)} 币`;
+  if(!(hs.note>performance.now())){const s=tk.text(INAME);if($("hs").textContent!==s)$("hs").textContent=s}}
+ else if(houseOn){const away=w.b_why()===6;hs.own=INAME.map((_,i)=>w.s_have(i));hs.update(dt,{asleep:asleepNow(),away,fast:speed>=3600});
   for(const e of hs.events.splice(0)){if(e==="catch"||e==="play"){if(w.b_play())log(e==="play"?"你陪它在小屋里玩，成长值 +3":"你陪它玩逗猫棒，成长值 +3");drain()}if(e==="left"){home();break}}
   if(houseOn){const[gx,gy]=hs.gaze(mx,my);w.look_at(gx,gy,.3);if(!manual&&speed)show();
    const n=Math.max(1,Math.ceil((devicePixelRatio||1)*hc.clientWidth/PW-.05));if(hc.width!==PW*n){hc.width=PW*n;hc.height=PH*n}
    const gs=[];for(let i=0;i<w.g_gifts();i++)gs.push(w.g_gift(i));
    const mood=hs.mood()||(manual?Object.keys(CN)[base]:Object.keys(CN)[w.b_mood()]);
-   drawHouse(low.getContext("2d"),hs,{look:look(),mood,gaze:[gx,gy],hour:stamp().h,gifts:gs,pat:look()[8],away,rooms});hx.imageSmoothingEnabled=false;hx.drawImage(low,0,0,hc.width,hc.height);
+   drawHouse(low.getContext("2d"),hs,{look:look(),mood,gaze:[gx,gy],hour:stamp().h,gifts:gs,pat:look()[8],away,rooms,wear:w.s_worn()});hx.imageSmoothingEnabled=false;hx.drawImage(low,0,0,hc.width,hc.height);
    $("house").classList.toggle("wand",hs.wand);$("wand").setAttribute("aria-pressed",hs.wand);$("wand").textContent=hs.wand?"放下逗猫棒":"拿起逗猫棒";
    if(!(hs.note>performance.now())){const s=(away?"它离家出走了，地上留了张字条":hs.text())+(hs.catches?`。抓到 ${hs.catches} 次`:"");if($("hs").textContent!==s)$("hs").textContent=s}}}
  if(houseOn&&w.b_why()!==6)drawNest(ctx,hs.wand,Math.max(-1,Math.min(1,(hs.f.x-hs.tip.x)/90)));else ctx.drawImage(fc,0,0)}

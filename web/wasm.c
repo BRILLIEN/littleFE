@@ -2,14 +2,14 @@
 #include "brain.h"
 #include "cat_face.h"
 #include "growth.h"
-#include "trek.h"
+#include "shop.h"
 #define API(n) __attribute__((export_name(#n))) n
 static uint16_t bg[CAT_S * CAT_S], fb[CAT_S * CAT_S];
 static uint32_t rgba[CAT_S * CAT_S];
 #define LOOK 13
 static uint32_t look[LOOK]; /* 顺序同 cat_look_t */
 static growth_t grow;
-static trek_t trek;
+static shop_t shop;
 static cat_t cat;
 static cat_look_t unpack(void)
 {
@@ -52,8 +52,8 @@ int API(frame)(float dt) /* 返回重画的像素数 */
 static brain_t brain;
 static checkin_t ck;
 static brain_out_t out;
-void API(b_start)(double now, uint32_t seed) { ck_init(&ck, (int32_t)(now / 86400)), brain_init(&brain, (int64_t)now, seed), growth_init(&grow, (int32_t)(now / 86400), seed ^ 0x5bd1e995u), trek_init(&trek, (int32_t)(now / 86400), seed ^ 0x9e3779b9u); }
-void API(b_step)(double secs) { brain_update(&brain, &ck, brain.now + (int64_t)secs), trek_update(&trek, &ck); }
+void API(b_start)(double now, uint32_t seed) { ck_init(&ck, (int32_t)(now / 86400)), brain_init(&brain, (int64_t)now, seed), growth_init(&grow, (int32_t)(now / 86400), seed ^ 0x5bd1e995u), shop_init(&shop, (int32_t)(now / 86400), seed ^ 0x9e3779b9u); }
+void API(b_step)(double secs) { brain_update(&brain, &ck, brain.now + (int64_t)secs), shop_update(&shop, &ck); }
 int API(b_say)(void) { return brain_say(&brain); }
 double API(b_now)(void) { return (double)brain.now; }
 void API(b_show)(int over) /* over: 在小屋里玩时的表情，-1 用脑子的 */
@@ -111,16 +111,18 @@ int API(g_have)(int i) { return growth_have(&grow, i); }
 int API(g_unlocked)(int i) { return growth_unlocked(&grow, i); }
 int API(b_play)(void) { brain_play(&brain); return growth_play(&grow, ck.today); }
 
-/* ---------- 散步探险 ---------- */
-static trek_event_t te;
-int API(t_walk)(int n) { te = trek_walk(&trek, &grow, (uint32_t)n); return te.kind; }
-int API(t_id)(void) { return te.id; }
-int API(t_fresh)(void) { return te.fresh; }
-int API(t_bank)(void) { trek_update(&trek, &ck); return (int)trek.bank; }
-double API(t_pos)(void) { return trek.pos; }
-int API(t_seen)(int i) { return trek.seen >> i & 1; }
-int API(t_met)(int i) { return trek.met >> i & 1; }
-int API(t_places)(void) { return TREK_PLACES; }
-const char *API(t_place_name)(int i) { return trek_places[i]; }
-int API(t_friends)(void) { return TREK_FRIENDS; }
-const char *API(t_friend_name)(int i) { return trek_friends[i]; }
+/* ---------- 钱包和商店 ---------- */
+int API(s_items)(void) { return ITEMS; }
+const char *API(s_name)(int i) { return items[i].name; }
+int API(s_price)(int i) { return items[i].price; }
+int API(s_coins)(void) { return (int)shop.coins; }
+int API(s_pocket)(void) { return (int)shop.pocket; }
+int API(s_wish)(void) { return shop.wish < ITEMS ? shop.wish : -1; }
+int API(s_have)(int i) { return shop.have[i]; }
+int API(s_full)(int i) { return shop.have[i] >= (i < ITEM_FOOD ? SHOP_FOOD_MAX : 1); }
+int API(s_buy)(int i) { return shop_buy(&shop, &grow, i); }
+int API(s_eat)(void) { return shop_eat(&shop); }
+int API(s_can_treat)(void) { return shop.treat_day < shop.today && shop.pocket >= items[0].price; }
+int API(s_treat)(void) { return shop_treat(&shop); }
+int API(s_wear)(int i) { return shop_wear(&shop, i); }
+int API(s_worn)(void) { return shop.wear; }
