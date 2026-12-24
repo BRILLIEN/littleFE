@@ -22,19 +22,26 @@ int main(void)
     train(6000); drain(true); OK(got[GROW_POINTS] == 1 && got[GROW_UNLOCK] == 1 && growth_unlocked(&g, UN_BAND) && !got[GROW_GIFT]);
     drain(true); OK(got[GROW_POINTS] == 1); /* 不重复发 */
     ck_tick(&c, D0 + 1); drain(false); OK(!got[GROW_GIFT]); drain(true); OK(got[GROW_GIFT] == 1); drain(true); OK(got[GROW_GIFT] == 1);
-    /* 每天打卡：阶段到来的大致时间 */
+    /* 每天打卡：每一级到来的大致时间 */
+    OK(growth_level(&g) == 1 && !growth_feature(&g, FE_DICE) && !growth_feature(&g, -1) && !growth_feature(&g, FE_COUNT));
     begin(5);
-    int at[STAGE_COUNT] = {0};
+    int at[LEVELS + 1] = {0};
     for (int d = 0; d < 90; d++) {
         ck_tick(&c, D0 + d); drain(true); train(8000); drain(true);
-        for (int s = 1; s < STAGE_COUNT; s++) if (!at[s] && (int)growth_stage(&g) >= s) at[s] = d + 1;
+        for (int l = 2; l <= LEVELS; l++) {
+            if (!at[l] && growth_level(&g) >= l) at[l] = d + 1;
+            OK(growth_feature(&g, l - 2) == (at[l] > 0));
+        }
         OK(g.total == d + 1 && g.best_streak == d + 1);
         if (d == 2) OK(growth_unlocked(&g, UN_BELL));
         if (d == 6) OK(growth_unlocked(&g, UN_FLOWER) && growth_unlocked(&g, UN_GLASSES) && !growth_unlocked(&g, UN_STICKER));
     }
-    OK(at[1] >= 4 && at[1] <= 6 && at[2] >= 15 && at[2] <= 21 && at[3] >= 45 && at[3] <= 60);
-    OK(got[GROW_STAGE] == 3 && got[GROW_UNLOCK] == UN_COUNT && got[GROW_GIFT] == 89);
-    printf("少年/成年/猫大王在第 %d/%d/%d 天，收集 %d/%d 种\n", at[1], at[2], at[3], growth_kinds(&g), GIFTS);
+    OK(at[2] == 2 && at[3] == 5 && at[9] >= 45 && at[9] <= 60);
+    for (int l = 3; l <= LEVELS; l++) OK(at[l] - at[l - 1] >= 2 && at[l] - at[l - 1] <= 15); /* 不会等太久 */
+    OK(got[GROW_LEVEL] == FE_COUNT && last[GROW_LEVEL] == LEVELS && got[GROW_UNLOCK] == UN_COUNT && got[GROW_GIFT] == 89);
+    printf("升级在第");
+    for (int l = 2; l <= LEVELS; l++) printf(" %d", at[l]);
+    printf(" 天，收集 %d/%d 种\n", growth_kinds(&g), GIFTS);
     /* 漏打卡：不扣分、不收回 */
     uint32_t p = g.points; ck_tick(&c, D0 + 200); drain(true); OK(g.points >= p && g.unlocked == (1 << UN_COUNT) - 1);
     /* 手机补传几天前的运动，照样算，礼物也补上 */

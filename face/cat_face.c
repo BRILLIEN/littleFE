@@ -131,8 +131,6 @@ static void paint_bg(cat_t *c)
                 p = rgb_mix(p, cap, cov01((edge - y) * 0.8f + 0.5f));
             }
             p = rgb_mix(p, belly, ell(x, y, C, 452, 214, 158));
-            if (l->stage == 3) /* 猫大王：额头三道纹 */
-                p = rgb_mix(p, belly, maxf(bar(x, y, C, 100, C, 132, 11), bar(fabsf(x - C), y, 27, 98, 24, 122, 10)));
             p = wear(l->wear, p, x, y);
             *px = pack(p.r, p.g, p.b);
         }
@@ -335,11 +333,9 @@ static void draw_whiskers(const ctx_t *g, const cat_item_t *it)
 {
     float s = it->p[0], d = it->p[1];
     int n = (int)it->p[2];
-    static const float lens[4] = {20, 32, 42, 46}; /* 胡须随年龄变长 */
-    const float len = lens[g->l->stage];
     for (int i = 0; i < n; i++) {
         float o = i - (n - 1) * 0.5f, y = 344 + o * 21, x = 150 - fabsf(o) * 4;
-        const float pt[2][2] = {{C + s * x, y}, {C + s * (x + len), y + o * 7 + d}};
+        const float pt[2][2] = {{C + s * x, y}, {C + s * (x + 42), y + o * 7 + d}};
         stroke(g, pt, 2, 6, hex(g->l->whisker));
     }
 }
@@ -456,8 +452,6 @@ static cat_item_t *add(cat_item_t *list, int *n, int kind, cat_rect_t b)
     return it;
 }
 
-static const float grown[4] = {1.12f, 1.05f, 1, 0.94f}; /* 越小眼睛越大 */
-
 static int layout(const cat_t *c, cat_item_t *list)
 {
     const cat_pose_t *s = &c->cur;
@@ -471,12 +465,11 @@ static int layout(const cat_t *c, cat_item_t *list)
     float gx = clampf(s->gaze_x + c->gx, -1, 1), gy = clampf(s->gaze_y + c->gy, -1, 1);
     float ox = gx * 12 + shx, oy = gy * 9 + shy + breath; /* 五官跟着视线整体挪一点，像在转头 */
 
-    const float blush = maxf(s->blush, c->look.stage == 0 ? 0.6f : 0); /* 幼猫总是红脸蛋 */
-    if (blush > 0.02f)
+    if (s->blush > 0.02f)
         for (int e = -1; e <= 1; e += 2) {
             float x = q8(C + e * 140 + ox * 0.4f);
             cat_item_t *it = add(list, &n, IT_BLUSH, box(x - 28, 303, x + 28, 333));
-            it->p[0] = x, it->p[1] = q64(clampf(blush, 0, 1));
+            it->p[0] = x, it->p[1] = q64(clampf(s->blush, 0, 1));
         }
     int wn = imin(3, c->look.whiskers);
     for (int e = -1; e <= 1 && wn; e += 2) {
@@ -490,7 +483,7 @@ static int layout(const cat_t *c, cat_item_t *list)
         it->p[0] = x, it->p[1] = y, it->p[2] = q64(clampf(s->smile, -1.2f, 0.3f)), it->p[3] = open, it->p[4] = w;
     }
     for (int e = -1; e <= 1; e += 2) {
-        float r = q8(clampf(EYE_R * c->look.eye_size / 100.0f * grown[c->look.stage] * (1 + s->size), 40, 100));
+        float r = q8(clampf(EYE_R * c->look.eye_size / 100.0f * (1 + s->size), 40, 100));
         float x = q8(C + e * EYE_X + ox), y = q8(EYE_Y + oy), wink = fabsf(s->asym) > 0.7f ? maxf(0, e * s->asym) : 0;
         float up = clampf(s->lid_up + maxf(0, e * s->asym), 0, 1), lo = clampf(s->lid_low + wink, 0, 1);
         up = up + (1 - up) * c->blink, lo = lo + (1 - lo) * c->blink;
@@ -600,7 +593,6 @@ void cat_set_look(cat_t *c, const cat_look_t *look)
     c->look.pupil = (uint8_t)imax(50, imin(130, look->pupil));
     if (c->look.pattern >= CAT_PATTERNS) c->look.pattern = CAT_PLAIN;
     if (c->look.wear >= WEAR_COUNT) c->look.wear = WEAR_NONE;
-    if (c->look.stage > 3) c->look.stage = 2;
     if (c->away) paint_note(c);
     else paint_bg(c);
     c->all = true;

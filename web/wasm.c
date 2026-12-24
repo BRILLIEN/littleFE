@@ -6,13 +6,13 @@
 static uint16_t bg[CAT_S * CAT_S], fb[CAT_S * CAT_S];
 static uint32_t rgba[CAT_S * CAT_S];
 #define LOOK 13
-static uint32_t look[LOOK]; /* 顺序同 cat_look_t，不含 stage */
+static uint32_t look[LOOK]; /* 顺序同 cat_look_t */
 static growth_t grow;
 static cat_t cat;
 static cat_look_t unpack(void)
 {
     const uint32_t *v = look;
-    return (cat_look_t){v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], (uint8_t)v[8], (uint8_t)v[9], (uint8_t)v[10], (uint8_t)v[11], (uint8_t)v[12], (uint8_t)growth_stage(&grow)};
+    return (cat_look_t){v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], (uint8_t)v[8], (uint8_t)v[9], (uint8_t)v[10], (uint8_t)v[11], (uint8_t)v[12]};
 }
 uint32_t *API(look_ptr)(void) { return look; }
 uint32_t *API(pixels)(void) { return rgba; }
@@ -79,13 +79,11 @@ int API(b_day)(int back) { int32_t d = ck.today - back; return d < ck.start ? -1
 
 /* ---------- 成长 ---------- */
 static grow_event_t ev;
-int API(g_event)(void) /* 反复调用直到返回 0；长大时立刻换样子 */
+int API(g_event)(void) /* 反复调用直到返回 0 */
 {
     ev = growth_update(&grow, &ck, !brain.asleep && !brain.away);
-    if (ev.kind == GROW_STAGE) {
-        cat_look_t l = unpack();
-        cat_set_look(&cat, &l), brain_show(&brain, CAT_LOVE, 60);
-    } else if (ev.kind == GROW_GIFT)
+    if (ev.kind == GROW_LEVEL) brain_show(&brain, CAT_LOVE, 60);
+    else if (ev.kind == GROW_GIFT)
         brain_show(&brain, CAT_HAPPY, 60);
     return ev.kind;
 }
@@ -93,8 +91,11 @@ int API(g_id)(void) { return ev.id; }
 int API(g_fresh)(void) { return ev.fresh; }
 int API(g_points)(void) { return (int)grow.points; }
 int API(g_total)(void) { return grow.total; }
-int API(g_stage)(void) { return growth_stage(&grow); }
-int API(g_stage_at)(int s) { return (int)growth_stage_at(s); }
+int API(g_level)(void) { return growth_level(&grow); }
+int API(g_level_at)(int l) { return (int)growth_level_at(l); }
+int API(g_features)(void) { return FE_COUNT; }
+const char *API(g_feature_name)(int i) { return features[i].name; }
+int API(g_feature)(int i) { return growth_feature(&grow, i); }
 int API(g_gifts)(void) { return GIFTS; }
 const char *API(g_gift_name)(int i) { return gift_list[i].name; }
 int API(g_gift_tier)(int i) { return gift_list[i].tier; }

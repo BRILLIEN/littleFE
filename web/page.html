@@ -35,8 +35,9 @@ textarea{width:100%;height:64px;margin:0 0 8px;font:12px/1.5 ui-monospace,monosp
 .bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:8px 0 0}.bar i{display:block;height:100%;width:0;background:var(--on)}
 h3{font-size:14px;margin:16px 0 8px;font-weight:600}
 #wear button.lock{color:var(--dim);border-style:dashed}#wear small{display:block;font-size:12px;color:var(--dim)}#wear button[aria-pressed=true] small{color:inherit}
-#gifts{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;font-size:13px;text-align:center}#gifts span{border:1px dashed var(--line);border-radius:6px;padding:6px 2px;color:var(--dim)}
-#gifts .g{border-style:solid;color:var(--ink)}#gifts .t1{border-color:#4a7598}#gifts .t2{border-color:#c8961e;border-width:2px;padding:5px 1px}
+#feats{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))!important}#feats small{display:block}
+#gifts,#feats{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;font-size:13px;text-align:center}#gifts span,#feats span{border:1px dashed var(--line);border-radius:6px;padding:6px 2px;color:var(--dim)}
+#gifts .g,#feats .g{border-style:solid;color:var(--ink)}#gifts .t1{border-color:#4a7598}#gifts .t2{border-color:#c8961e;border-width:2px;padding:5px 1px}
 @media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}.stage{position:static}.shell{max-width:330px}}
 </style>
 </head>
@@ -60,6 +61,7 @@ h3{font-size:14px;margin:16px 0 8px;font-weight:600}
 <section><h2>成长</h2>
 <div class="now"><span id="gstage"></span><span id="gpts"></span></div>
 <div class="bar"><i id="gbar"></i></div><p id="gnote"></p>
+<h3>升级解锁的功能</h3><div id="feats"></div><p>打卡、时钟、计时器、手电筒和手机通知不用解锁。这里只演示解锁顺序，功能本身还没做。</p>
 <h3>配饰和特殊花纹</h3><div class="chips" id="wear"></div><p>虚线的还没解锁，点一下可以试看 4 秒。</p>
 <h3 id="gh"></h3><div id="gifts"></div>
 </section>
@@ -129,21 +131,22 @@ let ownerMode=0,hold=0,carry=0,seen="";
 const pad=n=>String(n).padStart(2,"0");
 const stamp=()=>{const n=w.b_now(),d=Math.floor(n/86400);return{d,h:Math.floor(n%86400/3600),m:Math.floor(n%3600/60),wd:WD[d%7]}};
 let day0=0;
-const STAGE=["幼猫","少年猫","成年猫","猫大王"],BY=["累计打卡","连续打卡","收集礼物"],UNIT=["天","天","种"],TIER=["","稀有的","传说级的"];
+const BY=["累计打卡","连续打卡","收集礼物"],UNIT=["天","天","种"],TIER=["","稀有的","传说级的"];
 function drawWear(){$("wear").replaceChildren();for(let i=0;i<w.g_unlocks();i++){const ok=w.g_unlocked(i),b=document.createElement("button"),s=document.createElement("small"),n=w.g_unlock_n(i),by=w.g_unlock_by(i);
   b.textContent=str(w.g_unlock_name(i));if(!ok){b.className="lock";s.textContent=`${BY[by]} ${Math.min(w.g_have(i),n)}/${n} ${UNIT[by]}`;b.append(s)}
   b.setAttribute("aria-pressed",ok?itemOn(i,look()):false);
   b.onclick=()=>{if(ok){put(i,!itemOn(i,look()));trying=0;changed();return}
    const keep=[...look()];put(i,true);w.apply();look().set(keep);trying=performance.now()+4000};$("wear").append(b)}}
 let gseen="";
-function drawGrowth(){const p=w.g_points(),s=w.g_stage(),k=[p,w.g_total(),stamp().d].join();if(k===gseen)return;gseen=k;
- const a=w.g_stage_at(s),z=s<3?w.g_stage_at(s+1):0;$("gstage").textContent=STAGE[s];$("gpts").textContent=`成长值 ${p}`+(z?` / ${z}`:"");
- $("gbar").style.width=(z?(p-a)/(z-a)*100:100)+"%";$("gnote").textContent=`陪伴 ${stamp().d-day0+1} 天，打卡 ${w.g_total()} 天。`+(z?`还差 ${z-p} 分长成${STAGE[s+1]}。`:"已经长到最大。");
+function drawGrowth(){const p=w.g_points(),s=w.g_level(),top=w.g_features()+1,k=[p,w.g_total(),stamp().d].join();if(k===gseen)return;gseen=k;
+ const a=w.g_level_at(s),z=s<top?w.g_level_at(s+1):0;$("gstage").textContent=`亲密度 ${s} 级`;$("gpts").textContent=`成长值 ${p}`+(z?` / ${z}`:"");
+ $("gbar").style.width=(z?(p-a)/(z-a)*100:100)+"%";$("gnote").textContent=`陪伴 ${stamp().d-day0+1} 天，打卡 ${w.g_total()} 天。`+(z?`还差 ${z-p} 分升级，解锁${str(w.g_feature_name(s-1))}。`:"已经满级。");
+ $("feats").replaceChildren();for(let i=0;i<w.g_features();i++){const e=document.createElement("span"),m=document.createElement("small"),ok=w.g_feature(i);e.textContent=str(w.g_feature_name(i));m.textContent=ok?"已解锁":`${i+2} 级`;if(ok)e.className="g";e.append(m);$("feats").append(e)}
  let n=0;$("gifts").replaceChildren();for(let i=0;i<w.g_gifts();i++){const e=document.createElement("span"),c=w.g_gift(i);n+=c>0;if(c)e.className="g t"+w.g_gift_tier(i);e.textContent=c?str(w.g_gift_name(i))+(c>1?" ×"+c:""):"？";$("gifts").append(e)}
  $("gh").textContent=`它带回来的礼物 ${n}/${w.g_gifts()}`;drawWear()}
 function growEvents(){let k;while(k=w.g_event()){const id=w.g_id();
   if(k===1)log(`成长值 +${id}`);
-  if(k===2){log(`它长大了，现在是${STAGE[id]}`);if(speed>60)hold=performance.now()+1500}
+  if(k===2){log(`亲密度升到 ${id} 级，解锁功能：${str(w.g_feature_name(id-2))}`);if(speed>60)hold=performance.now()+1500}
   if(k===3)log(`解锁：${str(w.g_unlock_name(id))}`);
   if(k===4)log(`它叼回来一件${TIER[w.g_gift_tier(id)]}礼物：${str(w.g_gift_name(id))}`+(w.g_fresh()?"，第一次收到":"，重复的换成 3 点成长值"))}}
 function log(t){const s=stamp(),li=document.createElement("li"),tm=document.createElement("time"),sp=document.createElement("span");tm.textContent=`第${s.d-day0+1}天 ${pad(s.h)}:${pad(s.m)}`;sp.textContent=t;li.append(tm,sp);$("log").prepend(li);while($("log").children.length>150)$("log").lastChild.remove()}

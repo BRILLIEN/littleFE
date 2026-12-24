@@ -14,7 +14,10 @@ const gift_t gift_list[GIFTS] = {
     {"贝壳", 1}, {"小鱼干", 1}, {"四叶草", 1}, {"玻璃珠", 1},
     {"流星碎片", 2}, {"金铃铛", 2}, {"月亮石", 2},
 };
-static const uint32_t stage_at[STAGE_COUNT] = {0, 60, 280, 900}; /* 每天打卡大约需要 5 天、3 周、2 个月 */
+const feature_t features[FE_COUNT] = { /* 天天打卡约在第 2、5、8、13、18、26、35、48 天 */
+    [FE_DICE] = {"骰子和抛硬币", 20}, [FE_BALL] = {"滚球游戏", 60},   [FE_BADGE] = {"电子胸牌", 115},    [FE_ORACLE] = {"神奇 8 号球", 200},
+    [FE_MAZE] = {"迷宫", 300},        [FE_POMODORO] = {"陪你专注", 450}, [FE_TICTACTOE] = {"井字棋", 650}, [FE_REMOTE] = {"电脑遥控", 900},
+};
 
 static uint32_t rnd(growth_t *g, uint32_t n)
 {
@@ -25,16 +28,17 @@ static uint32_t rnd(growth_t *g, uint32_t n)
 void growth_init(growth_t *g, int32_t day, uint32_t seed)
 {
     memset(g, 0, sizeof *g);
-    g->version = GROWTH_VERSION, g->today = day, g->stroke_day = day, g->rng = seed ? seed : 1;
+    g->version = GROWTH_VERSION, g->today = day, g->stroke_day = day, g->rng = seed ? seed : 1, g->level = 1;
 }
 
-grow_stage_t growth_stage(const growth_t *g)
+uint32_t growth_level_at(int l) { return l >= 2 && l <= LEVELS ? features[l - 2].points : 0; }
+int growth_level(const growth_t *g)
 {
-    int s = STAGE_KING;
-    while (s && g->points < stage_at[s]) s--;
-    return (grow_stage_t)s;
+    int l = LEVELS;
+    while (l > 1 && g->points < growth_level_at(l)) l--;
+    return l;
 }
-uint32_t growth_stage_at(int s) { return s >= 0 && s < STAGE_COUNT ? stage_at[s] : 0; }
+bool growth_feature(const growth_t *g, int f) { return f >= 0 && f < FE_COUNT && g->points >= features[f].points; }
 int growth_kinds(const growth_t *g)
 {
     int n = 0;
@@ -84,7 +88,7 @@ grow_event_t growth_update(growth_t *g, const checkin_t *c, bool awake)
         g->points += (uint32_t)add;
         return (grow_event_t){GROW_POINTS, add, true};
     }
-    if (growth_stage(g) > g->stage) return (grow_event_t){GROW_STAGE, ++g->stage, true};
+    if (growth_level(g) > g->level) return (grow_event_t){GROW_LEVEL, ++g->level, true};
     for (int i = 0; i < UN_COUNT; i++)
         if (!growth_unlocked(g, i) && growth_have(g, i) >= unlocks[i].n) {
             g->unlocked |= (uint16_t)(1 << i);

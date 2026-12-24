@@ -17,7 +17,6 @@ typedef struct {
     uint8_t pupil;      /* %，瞳孔大小，50..130 */
     uint8_t whiskers;   /* 每侧根数，0..3 */
     uint8_t wear;       /* 配饰 WEAR_* */
-    uint8_t stage;      /* 0 幼猫（眼睛更大）.. 2 成年 3 猫大王；由成长决定 */
 } cat_look_t;
 
 typedef struct { const char *name; cat_look_t look; } cat_preset_t;
