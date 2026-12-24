@@ -132,24 +132,48 @@ R(205,17,42,27,'#101016');R(206,18,40,25,'#1c1c24')
 night=MODE=='night'
 SC=lambda: [R(207,19,38,23,'#1f5a5c'),R(207,19,38,7,'#174448'),R(207,33,38,9,'#6f8f3f'),R(207,33,38,1,'#a9c25a'),R(226,20,2,13,'#7fc0a8'),R(231,30,14,12,'#3f86a8'),[R(231+i*3,32+i%3*3,2,1,'#a3d0ee') for i in range(4)],[R(208+i*4,28+i%2,2,5,'#b6a24a') for i in range(4)],R(216,28,1,2,'#fff6e6'),R(236,24,1,1,'#fff0a0'),R(211,22,1,1,'#fff0a0'),R(219,21,1,1,'#fff0a0'),R(219,34,3,2,'#e9b43f'),R(219,36,3,3,'#3f7fb5'),D(220,35,'#f4c6a0'),R(219,39,1,2,'#7b4a2b'),R(221,39,1,2,'#7b4a2b')]
 SC()
-# 大玩偶：黄头发、白 T 恤、黄短裤，站在矮柜前
-HAIR=('#ffdf7a','#f5b72f','#dc9620','#a86a18');SKIN=('#ffe6d0','#f8c9a8','#e3a684','#b87a60');SHIRT=('#ffffff','#f2ede4','#cfc8c4','#9c949a');PANT=('#ffd766','#f2b02c','#d08d20','#99621a')
-shadow(239,93,34,8)
-ball(250,91,3,4,SKIN);ball(259,91,3,4,SKIN);ball(249,95,5,3,HAIR);ball(260,95,5,3,SHIRT);R(245,97,9,1,'#4a5570');R(256,97,9,1,'#4a5570');D(247,95,'#5a3524');D(250,95,'#5a3524')
-ball(242,79,3,7,SKIN);ball(267,79,3,7,SKIN)
-ball(255,86,9,5,PANT);R(254,87,1,5,'#a86a18')
-ball(255,77,9,8,SHIRT);ball(244,74,4,4,SHIRT);ball(265,74,4,4,SHIRT);R(241,77,6,1,'#4a5570');R(263,77,6,1,'#4a5570');R(251,69,8,1,'#4a5570');R(258,75,3,3,'#33283a');D(258,76,'#d2483f');D(260,76,'#d2483f')
-ball(255,59,14,11,('#ffdfc4','#fbd0b2','#f6c4a4','#dc9c7e'))
-for x in(245,260):
-    oval(x+2,61,3,4,lambda q,x,y:'#2b3a4c' if q>.75 or y<-1 else '#4f6b86' if y>1 else '#1c2632')
-    R(x+1,58,2,2,'#ffffff');D(x+3,64,'#a3c4dc')
-R(242,66,3,1,'#f0a08c');R(265,66,3,1,'#f0a08c');R(254,65,2,1,'#d98a72');R(253,67,1,1,'#a85a4a');R(254,68,2,1,'#a85a4a');R(256,67,1,1,'#a85a4a')
-ball(255,47,16,11,HAIR) # 蘑菇头，两边发梢外翘，刘海斜着
-for i in range(-15,16): # 刘海下沿
-    h=max(1,int(3+2.2*math.sin(i*.42+1.2)));R(255+i,53,1,h,HAIR[1] if i<6 else HAIR[2]);D(255+i,53+h,'#a86a18' if abs(i)<14 else HAIR[2])
-for x,k in((239,-1),(270,1)): R(x-1,54,3,4,HAIR[1 if k<0 else 2]);R(x-1+k,57,3,2,HAIR[1 if k<0 else 2]);D(x+k*3,57,HAIR[2]);R(x-1+k,59,3,1,HAIR[3])
-ball(246,45,4,4,SHIRT);D(245,44,'#33283a');D(247,44,'#33283a');R(245,46,2,1,'#d2483f')
-D(262,44,'#8a5518');D(266,44,'#8a5518');D(261,46,'#8a5518');D(267,46,'#8a5518');R(262,47,5,1,'#8a5518')
+# 大玩偶：站在电视柜上，和电视差不多高。照着主人的实物逐个像素画（照片直接缩小会糊）（照片直接缩小会糊）
+DOLL="""
+......aaaaaa.........
+....abbbbbbbaaa......
+...abbbbbbbbbbbaa....
+..wabbbbbbbbkbbkbba..
+.wwwkbbbbbbbbbbbbbb..
+.wkwbbbbbbbkcccckbbw.
+.wrwcccccccckkkkcccw.
+.wwwcYYcccccccccccww.
+.yyyYYyyyyoyyyyyyyyy.
+yyyyyyyyyyyooyyyyyyyy
+YyyyyyyyyyyyyoyyyyyyY
+.oyyyooyyyyyyyyyyooo.
+..oosssoooyyyooosoo..
+..sSsweeessseeewsSs..
+..sSswehesssehewsSs..
+..SSsweeessseeewsSS..
+...SsseeesSseeessS...
+....sppssMMssspps....
+.....SsssssssssS.....
+......wwnsssnww......
+....wwwwwnnnwwwww....
+...wwwnwwwwwkknwww...
+..nnnwnwwwwwkknwnnn..
+..sss.wwwwwwwwW.sss..
+..sss.wwwwwwwwW.sss..
+..sSs.wwwwwwwWW.sSs..
+...p..yyyyyyyyo..p...
+......yYyyyyyyo......
+......yyyyooyyo......
+......yyyo.oyyo......
+......kyky.wkwk......
+.....nnnnn.nnnnn.....
+""".split()
+DC={'a':'#e8841f','b':'#f6a02c','c':'#f9b53a','Y':'#ffe890','y':'#fbcb48','o':'#d8952a','w':'#fffdf8','W':'#d3ccd0','k':'#33283a','r':'#d2483f','s':'#fcd9c2','S':'#e9ae92','p':'#f49a8c','M':'#b5624f','e':'#2c3644','h':'#ffffff','n':'#3b4252'}
+on=lambda x,y:0<=y<len(DOLL) and 0<=x<21 and DOLL[y][x]!='.'
+for x in range(5,20): D(240+x,73,'#7d7882')
+for y in range(-1,len(DOLL)):
+    for x in range(-1,22):
+        if on(x,y): D(241+x,41+y,DC[DOLL[y][x]])
+        elif any(on(x+a,y+b) for a,b in((1,0),(-1,0),(0,1),(0,-1))): D(241+x,41+y,'#5a3820')
 # 地毯
 shadow(94,132,140,39)
 def rug(q,x,y):

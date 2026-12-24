@@ -1,7 +1,7 @@
 /* 猫的小屋。makeHouse() 只管规则和运动，不碰画面，可在 node 里测试；drawHouse() 只管画。
    逗猫棒的输入只有一个点 house.aim(x, y)：现在来自鼠标，以后换成板子的姿态。 */
 const HW = 960, HH = 540, PLANE = 455, ROPE = 120;
-const SPOT = { bed: [150, 437], window: [483, 300], post: [828, 296], rug: [490, 455], bowl: [711, 322], plush: [860, 318], door: [-90, 430] };
+const SPOT = { bed: [150, 437], window: [483, 300], post: [828, 296], rug: [490, 455], bowl: [711, 322], plush: [792, 322], door: [-90, 430] };
 
 function makeHouse(rand = Math.random) {
   const cat = { x: SPOT.door[0], y: 440, z: 0, dir: 1, act: "gone", t: 0, len: 1, step: 0, goal: null, then: "sit", stam: 1, rot: 0 };
@@ -131,7 +131,7 @@ function makeHouse(rand = Math.random) {
     else { cat.stam = Math.min(1, cat.stam + dt * .03); if (cat.t > cat.len) idle(); }
   };
   h.mood = () => cat.act === "walk" && cat.then === "sleep" ? "sleepy" : ({ watch: "curious", stalk: "curious", crouch: "amazed", leap: "surprised", hold: "happy", miss: "puzzled", spent: "exhausted", sulk: "annoyed", eat: "content", cuddle: "comfy" })[cat.act];
-  h.text = () => ({ walk: cat.then === "gone" ? "它要回板子里了" : "它在屋里溜达", sit: "它坐着看你", gaze: "它在看窗外", scratch: "它在磨爪子", eat: "它在吃东西", groom: "它在舔爪子", loaf: "它趴着发呆", cuddle: "它靠着大玩偶，很舒服", sleep: "它在窝里睡觉", watch: "它盯着羽毛", stalk: "它悄悄靠近", crouch: "它要扑了", leap: "它扑过去了", hold: "抓到了，它不肯松口", miss: "没扑到", spent: "它玩累了，趴着歇一会儿", sulk: "老是扑不到，它不玩了，背对着你" })[cat.act] || "";
+  h.text = () => ({ walk: cat.then === "gone" ? "它要回板子里了" : "它在屋里溜达", sit: "它坐着看你", gaze: "它在看窗外", scratch: "它在磨爪子", eat: "它在吃东西", groom: "它在舔爪子", loaf: "它趴着发呆", cuddle: "它趴在大玩偶脚下，很安心", sleep: "它在窝里睡觉", watch: "它盯着羽毛", stalk: "它悄悄靠近", crouch: "它要扑了", leap: "它扑过去了", hold: "抓到了，它不肯松口", miss: "没扑到", spent: "它玩累了，趴着歇一会儿", sulk: "老是扑不到，它不玩了，背对着你" })[cat.act] || "";
   /* 眼睛看哪里，-1..1 */
   h.gaze = (mx, my) => { const p = head(), x = h.wand ? f.x : mx, y = h.wand ? f.y : my; return [lim((x - p[0]) / 220, -1, 1), lim((y - p[1]) / 180, -1, 1)]; };
   h.hit = (x, y) => h.out && cat.act !== "gone" && Math.abs(x - cat.x) < 105 && y > cat.y - cat.z - 185 && y < cat.y + 15;
