@@ -1,0 +1,17 @@
+plugins { id "com.android.application" }
+
+android {
+    namespace "fe.little.app"
+    compileSdk 35
+    defaultConfig { applicationId "fe.little.app"; minSdk 31; targetSdk 34; versionCode 1; versionName "0.1" }
+    // 只给自己装的测试签名。固定用这一把，新版本才能直接覆盖安装、保留数据；上架要换正式的
+    signingConfigs { debug { storeFile file("../debug.keystore"); storePassword "android"; keyAlias "debug"; keyPassword "android" } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    testOptions { unitTests { includeAndroidResources = true; all { systemProperty "robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2"; systemProperty "robolectric.dependency.repo.id", "mirror" } } }
+    lint { abortOnError true; checkDependencies false; disable "SetJavaScriptEnabled", "HardcodedText" }
+}
+// 页面直接用 web/app.html，不另存一份
+def page = tasks.register("page", Copy) { from "../../web/app.html"; into layout.buildDirectory.dir("page") }
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir("page"))
+tasks.named("preBuild") { dependsOn page }
+dependencies { testImplementation "junit:junit:4.13.2", "org.robolectric:robolectric:4.14.1" }

@@ -1,4 +1,6 @@
 build/
+.gradle/
+local.properties
 sdkconfig
 sdkconfig.old
 managed_components/

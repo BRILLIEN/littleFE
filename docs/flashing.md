@@ -1,8 +1,8 @@
 # 刷机步骤和硬件检查（Linux）
 
-> 固件 0.2，2026-12-24。**还没有在真板子上跑过**：已编译通过，在电脑模拟器里开机、画脸正常；屏幕、触摸、声音和**蓝牙**要等你刷进去才能确认。
+> 固件 0.3，2026-12-24。**还没有在真板子上跑过**：已编译通过，在电脑模拟器里开机、画脸正常；屏幕、触摸、声音和**蓝牙**要等你刷进去才能确认。
 
-0.2 版能做的：猫自己过日子，进度存在板子上；用蓝牙和手机页面联动；开机自检。**还没有**自动数步数和运动，要从手机页面记。只想看屏幕和触摸的话，仓库里还留着更简单的 0.1 版。
+0.3 版能做的：猫自己过日子，进度存在板子上；用蓝牙和手机页面联动；开机自检。**还没有**自动数步数和运动，要从手机页面记。只想看屏幕和触摸的话，仓库里还留着更简单的 0.1 版。
 
 ## 1. 先别刷，检查出厂状态
 
@@ -32,10 +32,10 @@ mkdir -p ~/littlefe && cd ~/littlefe && python3 -m venv tools && tools/bin/pip i
 sudo usermod -aG dialout $USER
 ```
 
-把固件 `littlefe-0.2.bin`（仓库的 `firmware/release/` 里）放进主目录下的 `littlefe` 文件夹，核对文件完整：
+把固件 `littlefe-0.3.bin`（仓库的 `firmware/release/` 里）放进主目录下的 `littlefe` 文件夹，核对文件完整：
 
 ```bash
-cd ~/littlefe && echo "98c808579af64f0f9e84da7757102876d328905d7ceae779a0861a6c138fc409  littlefe-0.2.bin" | sha256sum -c
+cd ~/littlefe && echo "dd0d4f3b14c524d5189970fbfe14c992d963acafe0339b3f61778cf18e70ac8a  littlefe-0.3.bin" | sha256sum -c
 ```
 
 看到 `OK`（中文系统显示"成功"）就对了。
@@ -69,7 +69,7 @@ cd ~/littlefe && tools/bin/esptool --port /dev/ttyACM0 read-flash 0 0x2000000 fa
 **这一步会覆盖出厂程序。**
 
 ```bash
-cd ~/littlefe && tools/bin/esptool --port /dev/ttyACM0 --chip esp32s3 write-flash 0x0 littlefe-0.2.bin
+cd ~/littlefe && tools/bin/esptool --port /dev/ttyACM0 --chip esp32s3 write-flash 0x0 littlefe-0.3.bin
 ```
 
 看到 `Hash of data verified` 就是写成功了。约两秒后应出现猫脸，再过一秒左右响一声短音。没有自动重启的话，拔掉 USB，长按 PWR 键关机，再开机。
@@ -112,7 +112,9 @@ cd ~/littlefe && tools/bin/python -m serial.tools.miniterm /dev/ttyACM0 115200
 
 ## 8. 和手机页面联动
 
-iPhone 的 Safari 不支持网页蓝牙，所以先用 Linux 电脑上的 Chrome 当"手机"，电脑要有蓝牙。Linux 版 Chrome 的网页蓝牙还是实验功能，**不保证每台电脑都能用**。
+**有安卓手机就直接用 App**，见 [android.md](android.md)，跳过下面第 1 到 3 步。
+
+没有的话，用 Linux 电脑上的 Chrome 当"手机"，电脑要有蓝牙。Linux 版 Chrome 的网页蓝牙还是实验功能，**不保证每台电脑都能用**。
 
 1. 在 Chrome 地址栏打开下面这一行，选 **Enabled**，重启浏览器：
 

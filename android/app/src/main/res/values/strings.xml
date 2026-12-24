@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">小猫</string>
+    <string name="channel">运动提醒</string>
+    <string name="nag_title">小猫在等你</string>
+    <string name="nag_text">今天的运动还没完成，动一动吧</string>
+    <string name="privacy">只读取今天的步数和运动时长，用来给小猫打卡。数据只存在手机和板子上，不会上传。</string>
+</resources>

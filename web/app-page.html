@@ -22,7 +22,7 @@ button[aria-pressed=true],button.go{background:var(--act);border-color:var(--act
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .bar{height:16px;border:2px solid var(--wood);background:var(--card)}.bar i{display:block;height:100%;width:0;background:var(--act)}
-.line{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;border-bottom:2px solid var(--card)}
+.line{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;border-bottom:2px solid var(--card)}.line button{flex:none}
 /* 小屋 */
 #stage{position:relative;margin:0 -16px;overflow:hidden;background:var(--night);border-bottom:6px solid var(--wood);touch-action:none;user-select:none;-webkit-user-select:none}
 #hc{display:block;touch-action:none;cursor:pointer}
@@ -93,9 +93,9 @@ nav a{display:grid;justify-items:center;gap:2px;padding:8px 0 7px;min-height:56p
 <h1>我的小猫</h1>
 <div class="line"><span>板子<br><span class="dim" id="lk" role="status"></span></span><span id="where" style="flex:none"></span></div>
 <div class="chips" style="margin-top:10px"><button id="ble" class="go">用蓝牙连接</button><button id="mock">用模拟板子试试</button><button id="cut" hidden>断开</button></div>
-<h2>目标和提醒</h2><div id="cfg"></div>
+<h2>目标和提醒</h2><div id="cfg"></div><button id="noti" hidden style="margin-top:12px">打开手机通知，没运动时提醒我</button>
 <h2>发生的事</h2><ul id="log"></ul>
-<div id="demo"><h2>演示工具</h2><p class="dim">只在原型里有，用来快进时间和模拟走路。</p>
+<div id="demo"><h2 id="dh">演示工具</h2><p class="dim" id="dn">只在原型里有，用来快进时间和模拟走路。</p>
 <div class="chips" id="speed"></div><div class="chips" style="margin-top:8px"><button id="walk">走 2000 步</button><button id="gym">手机记录 20 分钟运动</button><button id="reset">重新领养</button></div><p class="dim" id="rmsg" role="status"></p></div>
 </section>
 </main>

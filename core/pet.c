@@ -142,6 +142,7 @@ static void message(pet_t *p, uint8_t type, const uint8_t *d, int n)
 void pet_rx(pet_t *p, const uint8_t *f, int n)
 {
     if (n < 2) return;
+    p->heard_at = p->ms;
     int i = f[1] & 0x7F, k = n - 2;
     if (!i) p->rx_n = 0, p->rx_next = 0;
     if (i != p->rx_next || p->rx_n + k > PET_MSG) { p->rx_next = -1; return; } /* 丢了一帧：整条作废，等下一条 */
@@ -182,7 +183,7 @@ void pet_tick(pet_t *p, int64_t ms)
     p->ms = ms;
     if (p->asking && ms - p->ask_at > 60000) p->asking = false;
     if (p->pending && ms - p->pend_at > 5000) p->pending = false, p->lease++, info(p); /* 手机没回话：作废，猫还在家 */
-    if (p->where == PET_LENT && ((!p->linked && ms - p->lost_at > PET_RETURN_S * 1000) || (p->come_at && ms - p->come_at > 12000))) moved(p, PET_HOME);
+    if (p->where == PET_LENT && ((!p->linked && ms - p->lost_at > PET_RETURN_S * 1000) || (p->come_at && ms - p->come_at > 12000) || (p->linked && ms - p->heard_at > PET_QUIET_S * 1000))) moved(p, PET_HOME);
     if (p->where != PET_HOME) return;
     int64_t now = pet_now(p);
     if (now) {
@@ -224,7 +225,7 @@ void pet_show(pet_t *p, cat_t *cat)
 
 void pet_link_up(pet_t *p, int frame_max)
 {
-    p->linked = true, p->trusted = p->asking = p->wand = false, p->rx_next = -1;
+    p->linked = true, p->trusted = p->asking = p->wand = false, p->rx_next = -1, p->heard_at = p->ms;
     p->frame_max = frame_max < 20 ? 20 : frame_max > 244 ? 244 : frame_max;
 }
 void pet_link_down(pet_t *p)

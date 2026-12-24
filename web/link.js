@@ -80,6 +80,27 @@ function bleWire() {
     close() { lost = null; if (dev && dev.gatt.connected) dev.gatt.disconnect(); },
   };
 }
+/* 安卓 App：蓝牙由外壳去连，见 android/。外壳用 nativeEvent(名字, 值) 回话 */
+const NATIVE = typeof Native === "object" && Native.bleOpen ? Native : null, heard = {};
+const nativeEvent = (name, v) => { const f = heard[name]; if (f) f(v); };
+if (NATIVE) self.nativeEvent = nativeEvent;
+function nativeWire() {
+  let sent = null;
+  const quiet = () => { for (const k of ["opened", "failed", "sent", "frame", "closed"]) heard[k] = null; if (sent) { sent.no(new Error("断开了")); sent = null; } };
+  return {
+    open(onFrame, onClose) {
+      return new Promise((yes, no) => {
+        heard.opened = yes; heard.failed = s => no(new Error(s));
+        heard.frame = s => onFrame(Uint8Array.from(atob(s), c => c.charCodeAt(0)));
+        heard.sent = ok => { const p = sent; sent = null; if (p) ok ? p.yes() : p.no(new Error("没发出去")); };
+        heard.closed = () => { quiet(); onClose(); };
+        NATIVE.bleOpen();
+      });
+    },
+    send(f) { return new Promise((yes, no) => { sent = { yes, no }; NATIVE.bleSend(btoa(String.fromCharCode(...f))); }); },
+    close() { quiet(); NATIVE.bleClose(); },
+  };
+}
 /* 模拟的板子：b 是另一个 wasm 实例 */
 function simWire(b, power) {
   let onF = null, onC = null;

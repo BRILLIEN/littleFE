@@ -1,0 +1,5 @@
+// Maven Central 有时对共享网络限流，先用谷歌的镜像
+pluginManagement { repositories { google(); maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }; mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositories { google(); maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }; mavenCentral() } }
+rootProject.name = "littlefe"
+include ":app"

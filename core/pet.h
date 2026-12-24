@@ -13,6 +13,7 @@
 #define PET_LOOK 13
 #define PET_KEYS 4        /* 记住几台手机 */
 #define PET_RETURN_S 120  /* 断线多久后自己回家 */
+#define PET_QUIET_S 180   /* 连着但手机一直没动静（App 被系统冻住），也回家 */
 #define PET_MSG 1200
 
 enum { PET_HOME, PET_LENT, PET_EMPTY }; /* 猫在板子上 / 在手机里 / 还没有猫 */
@@ -59,7 +60,7 @@ typedef struct {
     int frame_max;
     bool linked, trusted, asking, pending, wand;
     uint8_t asker[16];
-    int64_t lost_at, ask_at, pend_at, mirror_at, come_at;
+    int64_t lost_at, ask_at, pend_at, mirror_at, come_at, heard_at;
     uint8_t rx[PET_MSG];
     int rx_n, rx_next;
     int battery; /* -1 不知道 */

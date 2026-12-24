@@ -113,15 +113,25 @@
   }
 
   /* ---------- 运动计数：原型里自动数，以后由板子数 ---------- */
-  function startWork(i) { working = { i, n: 0, t: 0 }; $("work").hidden = false; text("wname", EX[i]); text("wnote", i < 3 ? "演示：假装板子正在帮你数" : "演示：时间走得比实际快 10 倍"); $("wend").focus(); show(); }
+  function startWork(i) { working = { i, n: 0, t: 0, from: performance.now() }; $("work").hidden = false; text("wname", EX[i]); text("wnote", NATIVE ? (i < 3 ? "做一个，点一下屏幕" : "开始计时了，做完点下面的按钮") : i < 3 ? "演示：假装板子正在帮你数" : "演示：时间走得比实际快 10 倍"); if (NATIVE) NATIVE.awake(true); $("wend").focus(); show(); }
   function tickWork(dt) {
-    const k = working; k.t += dt; k.n = Math.min(999, Math.floor(k.t * (k.i < 3 ? 4 : 10)));
+    const k = working; k.t += dt; if (!NATIVE) k.n = Math.min(999, Math.floor(k.t * (k.i < 3 ? 4 : 10))); else if (k.i > 2) k.n = Math.min(999, Math.floor((performance.now() - k.from) / 1000));
     text("cnt", String(k.n)); text("wend", k.n >= EXN[k.i] ? "达标了，完成" : `结束，记下 ${k.n} ${k.i < 3 ? "个" : "秒"}`);
   }
-  $("wend").onclick = () => { const { i, n } = working; working = null; $("work").hidden = true; if (n) did(() => { act(3, i, n); log(`你做了 ${n} ${i < 3 ? "个" : "秒"}${EX[i]}`); }); else show(); };
+  $("work").onpointerdown = e => { if (NATIVE && working && working.i < 3 && !e.target.closest("button")) working.n = Math.min(999, working.n + 1); };
+  $("wend").onclick = () => { const { i, n } = working; working = null; if (NATIVE) NATIVE.awake(false); $("work").hidden = true; if (n) did(() => { act(3, i, n); log(`你做了 ${n} ${i < 3 ? "个" : "秒"}${EX[i]}`); }); else show(); };
   $("rest").onclick = () => mirror() ? act(4) : did(() => log(w.b_rest() ? "你用了本周的休息卡" : "休息卡用不了：这周已经用过了"));
-  text("hk", "模拟数据，正式版读 iPhone 的步数和运动");
-  $("sync").onclick = () => did(() => { const n = 300 + Math.floor(Math.random() * 900); act(2, n); text("hk", `刚同步了 ${n} 步（模拟）`); log(`从手机同步了 ${n} 步`); });
+  text("hk", NATIVE ? "还没同步过" : "模拟数据，正式版读手机的步数和运动");
+  heard.steps = r => { /* 手机给的是今天的总数，只补差的那部分，不会重复算 */
+    if (!r.from) { text("hk", "没有读步数的权限，点同步再试一次"); return; }
+    if (mirror() && link.state !== "on") return;
+    did(() => {
+      const more = r.steps - w.b_today_steps(); if (more > 0) { act(2, more); log(`从手机同步了 ${more} 步`); }
+      if (r.minutes >= 1) act(6, Math.min(1439, r.minutes));
+      const t = new Date(); text("hk", `手机今天 ${r.steps} 步` + (r.minutes ? `，运动 ${r.minutes} 分钟` : "") + `（${pad(t.getHours())}:${pad(t.getMinutes())}，${r.from === "health" ? "Health Connect" : "手机计步"}）`);
+    });
+  };
+  $("sync").onclick = () => NATIVE ? NATIVE.steps(true) : did(() => { const n = 300 + Math.floor(Math.random() * 900); act(2, n); text("hk", `刚同步了 ${n} 步（模拟）`); log(`从手机同步了 ${n} 步`); });
 
   /* ---------- 捏脸 ---------- */
   const inputs = [], WEARS = 6, itemOn = (i, v) => i < WEARS ? v[12] === i + 1 : v[8] === i - 3, put = (i, on) => { if (i < WEARS) lookNow()[12] = on ? i + 1 : 0; else lookNow()[8] = on ? i - 3 : 0; };
@@ -260,12 +270,12 @@
   };
   function showLink() {
     const s = link ? link.state : "off", bat = link && link.battery >= 0 ? `，电量 ${link.battery}%` : "";
-    text("lk", { off: linkMsg || (navigator.bluetooth ? "还没连接" : "这个浏览器没有蓝牙功能，可以先用模拟板子"), opening: "正在连接", ask: "在板子上按一下 BOOT 键，允许这台手机", on: (sim ? "已连上模拟板子" : "已连上") + bat, wait: "断开了，正在重连。两分钟连不上，猫会自己回板子" }[s]);
-    $("ble").hidden = $("mock").hidden = s !== "off"; $("ble").disabled = !navigator.bluetooth; $("cut").hidden = s === "off";
+    text("lk", { off: linkMsg || (NATIVE || navigator.bluetooth ? "还没连接" : "这个浏览器没有蓝牙功能，可以先用模拟板子"), opening: "正在连接", ask: "在板子上按一下 BOOT 键，允许这台手机", on: (sim ? "已连上模拟板子" : "已连上") + bat, wait: "断开了，正在重连。两分钟连不上，猫会自己回板子" }[s]);
+    $("ble").hidden = $("mock").hidden = s !== "off"; $("ble").disabled = !NATIVE && !navigator.bluetooth; $("cut").hidden = s === "off";
     $("aimc").hidden = !(demo && hs.wand);
   }
   function connect(wire) { linkMsg = ""; link = makeLink(wire, { key: phoneKey(), now: localNow, on }); link.open(); }
-  $("ble").onclick = () => connect(bleWire());
+  $("ble").onclick = () => connect(NATIVE ? nativeWire() : bleWire());
   $("cut").onclick = () => { if (link.mine) link.give(grab()); const l = link; setTimeout(() => l.close(), l.mine ? 400 : 0); };
   $("aimc").onclick = () => link.center();
   addEventListener("pagehide", () => { if (link && link.mine) link.give(grab()); });
@@ -298,6 +308,16 @@
     if (lookDirty && t - lookSent > 120 && link.state === "on") { lookDirty = false; lookSent = t; link.look(lookNow()); }
     if (link.mine && t - backAt > 4000) { backAt = t; link.backup(grab()); }
   }
+  /* 外壳：回到前台和每 5 分钟同步一次步数；告诉它今天做完没有，晚上好提醒 */
+  let told = "", hiddenT = 0;
+  if (NATIVE) {
+    for (const id of ["speed", "walk", "gym"]) $(id).hidden = true; text("dh", "其他"); $("dn").hidden = true;
+    heard.resumed = () => { NATIVE.steps(false); $("noti").hidden = NATIVE.canNotify(); }; $("noti").onclick = () => NATIVE.askNotify();
+    setInterval(() => { if (!document.hidden) NATIVE.steps(false); }, 300000); setTimeout(heard.resumed, 1500);
+  }
+  function tellNative() { const done = w.b_day(0) > 0, s = w.cfg(2) + "," + done + stamp().d; if (s !== told) { told = s; NATIVE.remind(w.cfg(2), done); } }
+  /* 切到别的 App 满一分钟，猫先回板子，由板子接着催你 */
+  document.addEventListener("visibilitychange", () => { clearTimeout(hiddenT); if (document.hidden && link && link.mine) { link.backup(grab()); hiddenT = setTimeout(() => { if (document.hidden && link && link.mine) link.give(grab()); }, 60000); } });
   let sure = 0;
   $("reset").onclick = () => { if (performance.now() > sure) { sure = performance.now() + 4000; text("rmsg", "会清掉现在这只猫的进度，再点一次确认。"); return; } sure = 0; adopt(); text("rmsg", "新的小猫到家了。"); };
   function adopt() { const s = (Math.random() * 1e9 | 0) + 1; w.b_start(localNow(), s); day0 = stamp().d; LOGS.length = 0; log("它来到你家"); hold = carry = 0; seen = {}; strip(); changed(); drawCfg(); setSpeed(1); hs.out = false; hs.setWand(false); hs.enter(); show(); save(); }
@@ -334,7 +354,7 @@
     if (trying && t > trying) { trying = 0; w.apply(); }
     if (over >= 0 && t > overUntil) over = -1;
     if (!$("push").hidden && t > pushT) $("push").hidden = true;
-    if ((tick += dt) > .1) { tick = 0; show(); }
+    if ((tick += dt) > .1) { tick = 0; show(); if (NATIVE) tellNative(); }
     drawStage(dt);
     if (w.frame(dt)) { img.data.set(new Uint8ClampedArray(w.memory.buffer, w.pixels(), 466 * 466 * 4)); fx.putImageData(img, 0, 0); }
     for (const [c, x] of faces) if (c.offsetParent) x.drawImage(fc, 0, 0);

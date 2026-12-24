@@ -94,6 +94,8 @@ static void basics(void)
     /* 手机没确认收到 */
     auto_take = false; to_board(MSG_TAKE, NULL, 0); pump(); OK(P.pending); uint32_t l1 = P.lease; wait(6000); OK(!P.pending && P.where == PET_HOME);
     uint8_t g[4]; fput(g, l1); to_board(MSG_GOT, g, 4); OK(P.where == PET_HOME); auto_take = true;
+    /* 连着却没动静：三分钟后回家；一直有备份就不回 */
+    to_board(MSG_TAKE, NULL, 0); pump(); for (int i = 0; i < 9; i++) { wait(60000); phone_live(pet_now(&P)); sendcat(MSG_BACKUP); } OK(P.where == PET_LENT); wait(170000); OK(P.where == PET_LENT); wait(20000); OK(P.where == PET_HOME && !ph.has);
     /* 坏数据 */
     to_board(MSG_TAKE, NULL, 0); pump(); save_t good = ph.s; ph.s.b.energy = NAN; sendcat(MSG_GIVE); OK(P.where == PET_LENT); ph.s = good; ph.s.b.now += 9999; sendcat(MSG_GIVE); OK(P.where == PET_LENT); ph.s = good; sendcat(MSG_GIVE); OK(P.where == PET_HOME);
     uint32_t bad[PET_LOOK]; memcpy(bad, LOOK, sizeof bad); bad[8] = 99; to_board(MSG_LOOK, (uint8_t *)bad, sizeof bad); OK(!P.look_new); bad[8] = 0, bad[0] = 0x123456; to_board(MSG_LOOK, (uint8_t *)bad, sizeof bad); OK(P.look_new && P.look[0] == 0x123456);
