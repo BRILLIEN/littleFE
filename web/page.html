@@ -72,6 +72,10 @@ button{border-width:2px;box-shadow:inset 0 -3px 0 var(--line)}button[aria-presse
 <h3>配饰和特殊花纹</h3><div class="chips" id="wear"></div><p>虚线的还没解锁，点一下可以试看 4 秒。</p>
 <h3 id="gh"></h3><div id="gifts"></div>
 </section>
+<section><h2>声音</h2>
+<label class="sl"><span>音量</span><input type="range" id="vol" min="0" max="100" step="5"><output id="volv"></output></label>
+<div class="row"><span>音色</span><span class="chips" id="timbre"></span></div>
+<h3>点一下试听</h3><div class="chips" id="sounds"></div><p id="vnote">晚上 11 点到早上 8 点会自动变小声。平时它自己也会叫：摸它会呼噜，戳它会叫疼，该运动时会催你。</p></section>
 <section><h2>毛色</h2><div class="chips" id="presets"></div></section>
 <section><h2>表情</h2><div class="chips" id="moods"></div></section>
 <section><h2>细节</h2><div class="grid" id="colors"></div>
@@ -129,16 +133,37 @@ strip();
 const cv=$("cv"),ctx=cv.getContext("2d"),fc=document.createElement("canvas"),fx=fc.getContext("2d");fc.width=fc.height=466;
 const hs=makeHouse(),hc=$("hc"),hx=hc.getContext("2d");let mx=480,my=300,rubH=0,houseOn=false;
 const idx=n=>Object.keys(CN).indexOf(n);
-const react=(n,s)=>{if(!manual)return;over=idx(n);until=performance.now()+s*1000;w.mood(over)};
+const react=(n,s)=>{if(!manual)return;if(over!==idx(n)||n==="ouch"||n==="happy")voice({love:11,happy:11,ouch:7,angry:8,rage:8}[n]);over=idx(n);until=performance.now()+s*1000;w.mood(over)};
 let rub=0,lx=0,ly=0,taps=0,tapT=0;
 const at=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*2-1,(e.clientY-r.top)/r.height*2-1]};
 cv.onpointermove=e=>{if(hs.out)return;const[x,y]=at(e);w.look_at(x,y,1.2);if(e.buttons||e.pointerType==="touch"){rub+=Math.hypot(x-lx,y-ly);if(rub>7&&manual){react("love",2.5);rub=0}else if(rub>2&&!manual){if(rub-petted>2){petted=rub;w.b_stroke();show();drain()}}else if(rub>2&&over!==idx("love"))react("happy",1)}lx=x;ly=y};
 cv.onpointerdown=e=>{if(hs.out)return;[lx,ly]=at(e);rub=0;petted=0;cv.setPointerCapture(e.pointerId)};
 cv.onpointerup=()=>{if(hs.out)return;if(rub<.15&&!manual){w.b_poke();show();drain()}else if(rub<.15){const t=performance.now();taps=t-tapT<900?taps+1:1;tapT=t;taps>7?react("rage",3):taps>4?react("angry",2.5):react("ouch",.5)}rub=0};
+/* ---------- 声音：每次算一小段，排队放出去，和板子上的做法一样 ---------- */
+const VN=["","打招呼","轻轻喵","喵","大声催","想你","庆祝","叫疼","低吼","打哈欠","看小鸟","呼噜"],VKEY="goldcat-voice",RATE=16000;
+let vset={t:0,v:70},ac=null,vt=0,vlast=0,mouths=[],talk=0,lastAct="";
+try{const a=JSON.parse(localStorage.getItem(VKEY));if(a&&a.t>=0&&a.t<3&&a.v>=0&&a.v<=100)vset={t:a.t|0,v:a.v|0}}catch{}
+w.v_init(Math.random()*1e9|1);
+const ear=()=>{if(!ac)try{ac=new AudioContext({sampleRate:RATE})}catch{return}if(ac.state==="suspended")ac.resume()}; /* 浏览器要求先点一下页面才能出声 */
+for(const e of["pointerdown","keydown"])addEventListener(e,ear,true);
+/* auto：它自己叫的。时间快进时少叫一点，免得吵 */
+function voice(k,auto){if(!k||!ac||!vset.v)return;const n=performance.now();if(auto&&speed>=600&&n-vlast<1500)return;if(k!==11)vlast=n;const h=stamp().h;w.v_play(k,auto!==undefined&&(h>=23||h<8)?1:0)}
+function pump(){if(!ac||ac.state!=="running")return;const now=ac.currentTime;
+ if(w.v_busy()&&vt<now+.01)vt=now+.03;
+ while(w.v_busy()&&vt<now+.13){const p=w.v_render(512),a=new Int16Array(w.memory.buffer,p,512),b=ac.createBuffer(1,512,RATE),d=b.getChannelData(0);for(let i=0;i<512;i++)d[i]=a[i]/32768;
+  const s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.start(vt);mouths.push([vt,w.v_level()]);vt+=512/RATE}
+ while(mouths.length&&mouths[0][0]<=now)talk=mouths.shift()[1];if(!mouths.length&&!w.v_busy())talk=0;w.v_mouth(talk)}
+function setVoice(){w.v_set(vset.t,vset.v);$("vol").value=vset.v;$("volv").textContent=vset.v?vset.v+"%":"静音";press($("timbre"),vset.t);try{localStorage.setItem(VKEY,JSON.stringify(vset))}catch{}}
+["奶声奶气","清亮","低沉"].forEach((n,i)=>btn($("timbre"),n,()=>{vset.t=i;setVoice();voice(3)}));
+$("vol").oninput=e=>{vset.v=+e.target.value;setVoice()};$("vol").onchange=()=>voice(2);
+VN.forEach((n,i)=>{if(i){const b=document.createElement("button");b.textContent=n;b.onclick=()=>voice(i);$("sounds").append(b)}});
+setVoice();
+/* 在小屋里做事时的声音 */
+function houseVoice(){const a=hs.cat.act;if(a===lastAct)return;lastAct=a;voice(a==="gaze"&&hs.room.bird>0?10:{hold:1,chase:1,treat:2,sulk:8,empty:5,cuddle:11,nap:11,lounge:11}[a],true)}
 let last=performance.now();
 /* ---------- 过日子：时间快进 ---------- */
 const WHY=["自己待着","睡觉","打盹","刚睡醒","","运动中","离家出走了","没精神：昨天没运动","赌气：两天没运动了","等你","有点孤单","有点无聊","累了","休息日"];
-const SAY=["","轻轻叫了一声，提醒你动一动","又来催你运动","大声叫你运动","打卡完成，它在庆祝","被你找回来了","离家出走，只留下一张字条","早上好","到你平时运动的时间了，它在等你","","",""];
+const SAY=["","轻轻叫了一声，提醒你动一动","又来催你运动","大声叫你运动","打卡完成，它在庆祝","被你找回来了","离家出走，只留下一张字条","早上好","到你平时运动的时间了，它在等你","","","","它想你了，长长地喵了一声"];
 const EX=["深蹲","开合跳","跳绳","拉伸","平板支撑"],EXN=[20,30,100,60,60],TRAIT=["还没定型","活泼","黏人","傲娇"],WD="四五六日一二三";
 let ownerMode=0,hold=0,carry=0,seen="";
 const pad=n=>String(n).padStart(2,"0");
@@ -163,7 +188,7 @@ function growEvents(){let k;while(k=w.g_event()){const id=w.g_id();
   if(k===3)log(`解锁：${str(w.g_unlock_name(id))}`);
   if(k===4)log(`它叼回来一件${TIER[w.g_gift_tier(id)]}礼物：${str(w.g_gift_name(id))}`+(w.g_fresh()?"，第一次收到":"，重复的换成 3 点成长值"))}}
 function log(t){const s=stamp(),li=document.createElement("li"),tm=document.createElement("time"),sp=document.createElement("span");tm.textContent=`第${s.d-day0+1}天 ${pad(s.h)}:${pad(s.m)}`;sp.textContent=t;li.append(tm,sp);$("log").prepend(li);while($("log").children.length>150)$("log").lastChild.remove()}
-function drain(){const s=w.b_say();if(s&&SAY[s]){log(SAY[s]);if(speed>60&&s!==7&&(speed<86400||s===5||s===6))hold=performance.now()+(s===5||s===6?2500:s===4?1200:speed>3600?250:900)}growEvents();return s}
+function drain(){const s=w.b_say();if(s)voice(w.v_for(s),true);if(s&&SAY[s]){log(SAY[s]);if(speed>60&&s!==7&&s!==12&&(speed<86400||s===5||s===6))hold=performance.now()+(s===5||s===6?2500:s===4?1200:speed>3600?250:900)}growEvents();return s}
 function show(){drawGrowth();if(manual)return;w.b_show(hs.out&&hs.mood()?idx(hs.mood()):-1);const s=stamp(),why=w.b_why(),mood=CN[hs.out&&why!==6&&hs.mood()||Object.keys(CN)[w.b_mood()]],u=w.b_usual();
  $("when").textContent=`第 ${s.d-day0+1} 天 周${s.wd} ${pad(s.h)}:${pad(s.m)}`;$("feel").textContent=why===6?"不在家":mood;
  $("state").textContent=(WHY[why]?WHY[why]+"。":"")+`今天 ${w.b_today_steps()} 步，进度 ${Math.round(w.b_progress()*100)}%。连续 ${w.b_streak()} 天。性格：${TRAIT[w.b_trait()]}`+(u>=0?`。记得你常在 ${u} 点运动`:"")+(why===6?"。走满 6000 步再做一项运动，就能找回它。":"");
@@ -204,11 +229,11 @@ hc.onpointerdown=e=>{[mx,my]=hat(e);hc.setPointerCapture(e.pointerId);if(hs.wand
 function drawAll(dt){
  if(houseOn){const away=w.b_why()===6;hs.update(dt,{asleep:asleepNow(),away,fast:speed>=3600});
   for(const e of hs.events.splice(0)){if(e==="catch"||e==="play"){if(w.b_play())log(e==="play"?"你陪它在小屋里玩，成长值 +3":"你陪它玩逗猫棒，成长值 +3");drain()}if(e==="left"){home();break}}
-  if(houseOn){const[gx,gy]=hs.gaze(mx,my);w.look_at(gx,gy,.3);if(!manual&&speed)show();
+  if(houseOn){houseVoice();const[gx,gy]=hs.gaze(mx,my);w.look_at(gx,gy,.3);if(!manual&&speed)show();
    const n=Math.max(1,Math.ceil((devicePixelRatio||1)*hc.clientWidth/PW-.05));if(hc.width!==PW*n){hc.width=PW*n;hc.height=PH*n}
    const gs=[];for(let i=0;i<w.g_gifts();i++)gs.push(w.g_gift(i));
    const mood=hs.mood()||(manual?Object.keys(CN)[base]:Object.keys(CN)[w.b_mood()]);
-   drawHouse(low.getContext("2d"),hs,{look:look(),mood,gaze:[gx,gy],hour:stamp().h,gifts:gs,pat:look()[8],away,rooms});hx.imageSmoothingEnabled=false;hx.drawImage(low,0,0,hc.width,hc.height);
+   drawHouse(low.getContext("2d"),hs,{look:look(),mood,gaze:[gx,gy],hour:stamp().h,gifts:gs,pat:look()[8],away,rooms,talk});hx.imageSmoothingEnabled=false;hx.drawImage(low,0,0,hc.width,hc.height);
    $("house").classList.toggle("wand",hs.wand);$("wand").setAttribute("aria-pressed",hs.wand);$("wand").textContent=hs.wand?"放下逗猫棒":"拿起逗猫棒";
    if(!(hs.note>performance.now())){const s=(away?"它离家出走了，地上留了张字条":hs.text())+(hs.catches?`。抓到 ${hs.catches} 次`:"");if($("hs").textContent!==s)$("hs").textContent=s}}}
  if(houseOn&&w.b_why()!==6)drawNest(ctx,hs.wand,Math.max(-1,Math.min(1,(hs.f.x-hs.tip.x)/90)));else ctx.drawImage(fc,0,0)}
@@ -218,7 +243,7 @@ function step(t){const dt=Math.min(.1,Math.max(0,(t-last)/1000));last=t;
  if(trying&&performance.now()>trying){trying=0;w.apply()}
  if(manual&&over>=0&&performance.now()>until){over=-1;w.mood(base)}
  if(w.frame(dt)){img.data.set(new Uint8ClampedArray(w.memory.buffer,w.pixels(),466*466*4));fx.putImageData(img,0,0)}
- drawAll(dt);
+ pump();drawAll(dt);
  requestAnimationFrame(step)}
 requestAnimationFrame(step);
 })();

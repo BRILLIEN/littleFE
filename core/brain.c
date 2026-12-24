@@ -166,6 +166,8 @@ static void minute(brain_t *b, checkin_t *c, int64_t t)
         b->nag_at = t + HOUR; /* 给你时间，先不催 */
     } else
         maybe_nag(b, c);
+    if (b->love < 0.2f && !b->napping && b->say == SAY_NONE && t >= b->miss_at && t >= b->react_until) /* 冷落久了叫你一声，隔两小时才再叫 */
+        b->miss_at = t + 2 * HOUR, b->say = SAY_MISS, react(b, CAT_LONELY, 20);
 }
 
 void brain_update(brain_t *b, checkin_t *c, int64_t now)

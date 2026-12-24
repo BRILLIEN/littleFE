@@ -379,6 +379,7 @@ function catSprite(cat, v, t) {
     const nose = rgbOf(look[3]); set(hx, hy + 5, nose); set(hx + 1, hy + 5, nose);
     if (["happy", "love", "proud", "surprised", "shocked", "workout"].includes(v.mood)) { set(hx, hy + 7, [196, 74, 74]); set(hx + 1, hy + 7, [196, 74, 74]); if (v.mood === "shocked") { set(hx, hy + 8, [240, 128, 120]); set(hx + 1, hy + 8, [240, 128, 120]); } }
     else [0, 1].forEach(x => set(hx + x, hy + 7, toward(line, fur, .2))); /* 嘴只有两个像素 */
+    if (v.talk > .3) for (let y = 0; y < (v.talk > .65 ? 2 : 1); y++) [0, 1].forEach(x => set(hx + x, hy + 8 + y, [214, 92, 104])); /* 叫的时候张嘴 */
     if (["happy", "love", "proud", "shy", "comfy", "content", "amazed"].includes(v.mood)) for (const s of [-1, 1]) for (let i = 0; i < 2; i++) set(hx + s * 7 + i, hy + 7, rgbOf(look[6]));
   }
   /* 配饰 */

@@ -2,6 +2,7 @@
 #include "brain.h"
 #include "cat_face.h"
 #include "growth.h"
+#include "voice.h"
 #define API(n) __attribute__((export_name(#n))) n
 static uint16_t bg[CAT_S * CAT_S], fb[CAT_S * CAT_S];
 static uint32_t rgba[CAT_S * CAT_S];
@@ -77,6 +78,18 @@ float API(b_progress)(void) { return ck_progress(&ck); }
 int API(b_streak)(void) { return ck_streak(&ck); }
 int API(b_misses)(void) { return ck_misses(&ck); }
 int API(b_day)(int back) { int32_t d = ck.today - back; return d < ck.start ? -1 : ck_is_done(&ck, d) ? 1 : ck_is_rest(&ck, d) ? 2 : 0; }
+
+/* ---------- 声音 ---------- */
+static voice_t voice;
+static int16_t pcm[1024];
+void API(v_init)(uint32_t seed) { voice_init(&voice, seed); }
+void API(v_set)(int timbre, int volume) { voice.timbre = (uint8_t)timbre, voice.volume = (uint8_t)volume; if (!volume) voice_stop(&voice); }
+void API(v_play)(int kind, int quiet) { voice_play(&voice, (snd_t)kind, quiet); }
+int API(v_for)(int say) { return voice_for(say); }
+int API(v_busy)(void) { return voice_busy(&voice); }
+float API(v_level)(void) { return voice_level(&voice); }
+int16_t *API(v_render)(int n) { voice_render(&voice, pcm, n > 1024 ? 1024 : n); return pcm; }
+void API(v_mouth)(float open) { cat_set_talk(&cat, open); }
 
 /* ---------- 成长 ---------- */
 static grow_event_t ev;

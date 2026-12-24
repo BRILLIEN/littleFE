@@ -90,6 +90,8 @@ int main(void)
     begin(9); for (int d = 0; d < 3; d++) { go(T(d, 10, 0)); for (int i = 0; i < 8; i++) brain_poke(&b); } go(T(3, 0, 1)); OK(brain_trait(&b) == TRAIT_SASSY);
 
     /* 关机几天再开：状态对得上，不会一开机就乱叫；手机补传能把它叫回来 */
+    begin(9); CLEAR(); b.love = 0.1f; go(T(0, 10, 30)); OK(said[SAY_MISS] == 1); go(T(0, 12, 59)); OK(said[SAY_MISS] == 2); /* 想你：隔两小时才再叫 */
+    CLEAR(); go(T(0, 23, 0)); CLEAR(); go(T(1, 7, 59)); OK(!said[SAY_MISS]); /* 夜里不叫 */
     begin(9); brain_update(&b, &c, T(3, 20, 0)); OK(brain_say(&b) == SAY_NONE && ck_stage(&c) == CK_SULKING);
     begin(9); brain_update(&b, &c, T(5, 12, 0)); brain_get(&b, &c, &o); OK(o.away && brain_say(&b) == SAY_LEFT);
     ck_phone(&c, D0 + 4, 8000, 30); go(T(5, 12, 1)); OK(!o.away && said[SAY_BACK] == 1);

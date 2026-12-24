@@ -4,7 +4,7 @@
 #pragma once
 #include "checkin.h"
 
-#define BRAIN_VERSION 1
+#define BRAIN_VERSION 2
 
 typedef struct {
     uint8_t quiet_from, quiet_to; /* 勿扰（也是它睡觉）的时段，小时 */
@@ -26,7 +26,9 @@ typedef enum {
     SAY_LEFT,    /* 离家出走（无声，只留字条） */
     SAY_MORNING, /* 早上好 */
     SAY_WAIT,    /* 到你平时运动的时间了 */
-    SAY_PURR, SAY_OUCH, SAY_GROWL, SAY_COUNT
+    SAY_PURR, SAY_OUCH, SAY_GROWL,
+    SAY_MISS,    /* 想你了 */
+    SAY_COUNT
 } brain_say_t;
 
 typedef enum { TRAIT_PLAIN, TRAIT_LIVELY, TRAIT_CLINGY, TRAIT_SASSY } brain_trait_t;
@@ -44,7 +46,7 @@ typedef struct {
     uint16_t hour_steps, strokes, pokes; /* 本小时的步数；今天摸了、戳了几次 */
     int64_t moved_at;             /* 上次走动 */
     int64_t up_until;             /* 被叫醒后，到这时才会再睡 */
-    int64_t woke_at, nag_at, react_until, workout_seen;
+    int64_t woke_at, nag_at, miss_at, react_until, workout_seen;
     int32_t cheered_day, waited_day, slot;
     int16_t react, idle;          /* CAT_* */
     uint8_t nag, say;

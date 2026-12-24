@@ -76,6 +76,7 @@ typedef struct {
     cat_pose_t cur, vel;
     float t, blink, blink_in, glance_in, gx, gy, pop; /* pop: 漫画符号弹出的程度 */
     float look_x, look_y, look_s; /* 正在看的地方，还看多久 */
+    float talk;       /* 正在叫：嘴张多大 0..1 */
     float ring;       /* 进度圈 0..1，负数不显示 */
     uint32_t rng;
     cat_item_t shown[CAT_ITEMS];
@@ -89,6 +90,7 @@ void cat_set_look(cat_t *c, const cat_look_t *look); /* 重算底图，较慢 */
 void cat_set_mood(cat_t *c, int mood);
 void cat_snap(cat_t *c);                             /* 立刻变成目标表情，不过渡 */
 void cat_look_at(cat_t *c, float x, float y, float secs); /* -1..1，看向某处 */
+void cat_set_talk(cat_t *c, float open);             /* 跟着声音张嘴，0 恢复表情本来的嘴 */
 void cat_set_ring(cat_t *c, float progress);         /* 负数：不显示 */
 void cat_set_away(cat_t *c, bool away);              /* 离家出走：换成留字条的画面 */
 void cat_tick(cat_t *c, float dt);

@@ -485,7 +485,7 @@ static int layout(const cat_t *c, cat_item_t *list)
         it->p[0] = (float)e, it->p[1] = clampf(d, -24, 24), it->p[2] = (float)wn;
     }
     {
-        float x = q8(C + ox * 0.8f), y = q8(oy * 0.8f), open = q64(clampf(s->mouth, 0, 1.1f)), w = q64(clampf(1 + s->mouth_w, 0.4f, 1.4f));
+        float x = q8(C + ox * 0.8f), y = q8(oy * 0.8f), open = q64(clampf(s->mouth > c->talk ? s->mouth : c->talk, 0, 1.1f)), w = q64(clampf(1 + s->mouth_w, 0.4f, 1.4f));
         cat_item_t *it = add(list, &n, IT_MOUTH, box(x - 46, NOSE_Y - 10 + y, x + 46, MOUTH_Y + y + maxf(24, 12 + 44 * open)));
         it->p[0] = x, it->p[1] = y, it->p[2] = q64(clampf(s->smile, -1.2f, 0.3f)), it->p[3] = open, it->p[4] = w;
     }
@@ -616,6 +616,7 @@ void cat_set_away(cat_t *c, bool away)
 void cat_set_mood(cat_t *c, int mood) { if (mood >= 0 && mood < CAT_MOODS) c->mood = mood; }
 void cat_snap(cat_t *c) { c->cur = *cat_mood_pose(c->mood), memset(&c->vel, 0, sizeof c->vel), c->pop = 1; }
 void cat_look_at(cat_t *c, float x, float y, float secs) { c->look_x = clampf(x, -1, 1), c->look_y = clampf(y, -1, 1), c->look_s = secs; }
+void cat_set_talk(cat_t *c, float open) { c->talk = clampf(open, 0, 1); }
 void cat_set_ring(cat_t *c, float p) { c->ring = p < 0 ? -1 : minf(1, p); }
 
 void cat_tick(cat_t *c, float dt)
