@@ -108,3 +108,25 @@ int API(g_unlock_n)(int i) { return unlocks[i].n; }
 int API(g_have)(int i) { return growth_have(&grow, i); }
 int API(g_unlocked)(int i) { return growth_unlocked(&grow, i); }
 int API(b_play)(void) { brain_play(&brain); return growth_play(&grow, ck.today); }
+
+/* ---------- 手机版：设置和存档 ---------- */
+int API(cfg)(int k) { const brain_cfg_t *c = &brain.cfg; return k == 0 ? c->quiet_from : k == 1 ? c->quiet_to : k == 2 ? c->evening : k == 3 ? c->sit_min : (int)ck.goal_steps; }
+void API(cfg_set)(int k, int v)
+{
+    brain_cfg_t *c = &brain.cfg;
+    if (k == 4) { ck.goal_steps = (uint32_t)v; return; }
+    *(k == 0 ? &c->quiet_from : k == 1 ? &c->quiet_to : k == 2 ? &c->evening : &c->sit_min) = (uint8_t)v;
+}
+int API(b_phone)(int mins) { return ck_phone(&ck, ck.today, ck_day_steps(&ck, ck.today), (uint16_t)mins); } /* 健康 App 记下的一次运动 */
+int API(b_ex)(int k) { return ck.detail[ck.today % CK_DETAIL].ex[k]; }
+typedef struct { uint32_t magic; brain_t b; checkin_t c; growth_t g; } save_t;
+static save_t save;
+int API(save_size)(void) { return sizeof save; }
+uint8_t *API(save_ptr)(void) { return (uint8_t *)&save; }
+void API(save_put)(void) { save = (save_t){0x6C666531u, brain, ck, grow}; }
+int API(save_get)(void) /* 存档对不上就不用，返回 0 */
+{
+    if (save.magic != 0x6C666531u || save.b.version != brain.version || save.c.version != ck.version || save.g.version != grow.version) return 0;
+    brain = save.b, ck = save.c, grow = save.g;
+    return 1;
+}

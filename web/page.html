@@ -83,12 +83,11 @@ button{border-width:2px;box-shadow:inset 0 -3px 0 var(--line)}button[aria-presse
 </main>
 <script>
 /*@ROOMS@*/
+/*@WORDS@*/
 /*@HOUSE@*/
 </script>
 <script>
 const WASM="@WASM@";
-const CN={neutral:"平常",happy:"开心",sad:"难过",angry:"生气",surprised:"惊讶",sleepy:"困",asleep:"睡着",skeptical:"怀疑",curious:"好奇",love:"喜欢",dizzy:"头晕",ouch:"疼",catnip:"猫薄荷",pinkeye:"眼睛疼",nauseous:"恶心",sick:"生病",tired:"累",exhausted:"累坏了",annoyed:"不耐烦",furious:"火大",rage:"暴怒",swearing:"骂骂咧咧",indignant:"不服",belligerent:"挑衅",hurt:"委屈",disgusted:"嫌弃",suspicious:"警惕",cynical:"翻白眼",afraid:"害怕",nervous:"紧张",despondent:"沮丧",lonely:"孤单",gloomy:"低落",dull:"发呆",shy:"害羞",smug:"得意",bored:"无聊",shocked:"震惊",dismayed:"慌张",puzzled:"疑惑",amazed:"惊喜",cheeky:"调皮",content:"满足",comfy:"惬意",yes:"同意",no:"拒绝",workout:"运动中",urge:"催你运动",proud:"打卡完成"};
-const COLORS=["脸","头顶","下半脸","鼻子","线条","胡须","腮红","眼睛"];
 const $=id=>document.getElementById(id);
 (async()=>{
 const bin=Uint8Array.from(atob(WASM),c=>c.charCodeAt(0));
@@ -137,14 +136,10 @@ cv.onpointerdown=e=>{if(hs.out)return;[lx,ly]=at(e);rub=0;petted=0;cv.setPointer
 cv.onpointerup=()=>{if(hs.out)return;if(rub<.15&&!manual){w.b_poke();show();drain()}else if(rub<.15){const t=performance.now();taps=t-tapT<900?taps+1:1;tapT=t;taps>7?react("rage",3):taps>4?react("angry",2.5):react("ouch",.5)}rub=0};
 let last=performance.now();
 /* ---------- 过日子：时间快进 ---------- */
-const WHY=["自己待着","睡觉","打盹","刚睡醒","","运动中","离家出走了","没精神：昨天没运动","赌气：两天没运动了","等你","有点孤单","有点无聊","累了","休息日"];
-const SAY=["","轻轻叫了一声，提醒你动一动","又来催你运动","大声叫你运动","打卡完成，它在庆祝","被你找回来了","离家出走，只留下一张字条","早上好","到你平时运动的时间了，它在等你","","",""];
-const EX=["深蹲","开合跳","跳绳","拉伸","平板支撑"],EXN=[20,30,100,60,60],TRAIT=["还没定型","活泼","黏人","傲娇"],WD="四五六日一二三";
 let ownerMode=0,hold=0,carry=0,seen="";
 const pad=n=>String(n).padStart(2,"0");
 const stamp=()=>{const n=w.b_now(),d=Math.floor(n/86400);return{d,h:Math.floor(n%86400/3600),m:Math.floor(n%3600/60),wd:WD[d%7]}};
 let day0=0;
-const BY=["累计打卡","连续打卡","收集礼物"],UNIT=["天","天","种"],TIER=["","稀有的","传说级的"];
 function drawWear(){$("wear").replaceChildren();for(let i=0;i<w.g_unlocks();i++){const ok=w.g_unlocked(i),b=document.createElement("button"),s=document.createElement("small"),n=w.g_unlock_n(i),by=w.g_unlock_by(i);
   b.textContent=str(w.g_unlock_name(i));if(!ok){b.className="lock";s.textContent=`${BY[by]} ${Math.min(w.g_have(i),n)}/${n} ${UNIT[by]}`;b.append(s)}
   b.setAttribute("aria-pressed",ok?itemOn(i,look()):false);
