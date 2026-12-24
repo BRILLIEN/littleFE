@@ -61,6 +61,10 @@ int main(int argc, char **argv)
     }
     OK(a[N] == 0xBEEF && a[N + 1] == 0xBEEF);
     for (int i = 0; i < cat_preset_count; i++) cat_set_look(&c, &cat_presets[i].look), OK(cat_render(&c, a, r) == 1);
+    cat_set_away(&c, true), cat_set_ring(&c, .4f), cat_render(&c, a, r);
+    cat_t full = c;
+    full.all = true, cat_render(&full, b, r), OK(!memcmp(a, b, sizeof b));
+    cat_set_away(&c, false), cat_set_ring(&c, -1), OK(cat_render(&c, a, r) == 1);
     cat_look_t bad;
     memset(&bad, 0xFF, sizeof bad); /* 蓝牙传来的坏数据也不能越界 */
     cat_set_look(&c, &bad), cat_render(&c, a, r);

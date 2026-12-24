@@ -79,6 +79,7 @@ typedef struct {
     cat_item_t shown[CAT_ITEMS];
     int shown_n;
     bool all;         /* 下一帧整屏重画 */
+    bool away;        /* 不在家：只画字条 */
 } cat_t;
 
 void cat_init(cat_t *c, uint16_t *bg, const cat_look_t *look, uint32_t seed);
@@ -87,6 +88,7 @@ void cat_set_mood(cat_t *c, int mood);
 void cat_snap(cat_t *c);                             /* 立刻变成目标表情，不过渡 */
 void cat_look_at(cat_t *c, float x, float y, float secs); /* -1..1，看向某处 */
 void cat_set_ring(cat_t *c, float progress);         /* 负数：不显示 */
+void cat_set_away(cat_t *c, bool away);              /* 离家出走：换成留字条的画面 */
 void cat_tick(cat_t *c, float dt);
 /* 把变化的部分画进 fb（RGB565，本机字节序），返回需要刷到屏幕的矩形数，最多 CAT_RECTS 个 */
 int cat_render(cat_t *c, uint16_t *fb, cat_rect_t *out);

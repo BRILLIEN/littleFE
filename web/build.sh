@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")/.."
 ZIG=${ZIG:-python3 -m ziglang}
 mkdir -p build
-$ZIG cc -target wasm32-wasi -mexec-model=reactor -O2 -s -Iface web/wasm.c face/cat_face.c face/cat_moods.c -o build/cat.wasm
+$ZIG cc -target wasm32-wasi -mexec-model=reactor -O2 -s -Iface -Icore web/wasm.c face/cat_face.c face/cat_moods.c core/brain.c core/checkin.c -o build/cat.wasm
 python3 - <<'P'
 import base64
 page = open("web/page.html", encoding="utf-8").read()

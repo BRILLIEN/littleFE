@@ -81,6 +81,31 @@ static void paint_bg(cat_t *c)
         }
 }
 
+/* 离家出走：空空的底色上一张歪着的字条，画着猫爪印。文字由上层叠加 */
+static void paint_note(cat_t *c)
+{
+    const rgb_t back = rgb_mix(hex(c->look.cap), (rgb_t){20, 18, 24}, 0.45f), shade = rgb_mix(back, (rgb_t){0, 0, 0}, 0.3f);
+    const rgb_t paper = {255, 250, 236}, ink = hex(c->look.line), tape = hex(c->look.fur);
+    for (int yi = 0; yi < CAT_S; yi++)
+        for (int xi = 0; xi < CAT_S; xi++) {
+            float dx = xi + 0.5f - C, dy = yi + 0.5f - C;
+            uint16_t *px = &c->bg[yi * CAT_S + xi];
+            if (dx * dx + dy * dy > (C + 1) * (C + 1)) { *px = 0; continue; }
+            float x = dx * 0.9962f + dy * 0.0872f, y = dy * 0.9962f - dx * 0.0872f; /* 歪 5 度 */
+            rgb_t p = back;
+#define RECT(cx, cy, w, h) (cov01((w) - fabsf(x - (cx)) + 0.5f) * cov01((h) - fabsf(y - (cy)) + 0.5f))
+            p = rgb_mix(p, shade, RECT(8, 14, 118, 128));
+            p = rgb_mix(p, paper, RECT(0, 4, 118, 128));
+            p = rgb_mix(p, tape, RECT(0, -124, 36, 13));
+            p = rgb_mix(p, ink, bar(x, y, -78, -78, 40, -78, 8)), p = rgb_mix(p, ink, bar(x, y, -78, -50, 74, -50, 8)), p = rgb_mix(p, ink, bar(x, y, -78, -22, 6, -22, 8));
+            float paw = ell(x, y, 44, 84, 25, 20); /* 签名：爪印 */
+            paw = maxf(paw, maxf(ell(x, y, 13, 62, 9, 12), ell(x, y, 33, 48, 9, 13)));
+            paw = maxf(paw, maxf(ell(x, y, 56, 48, 9, 13), ell(x, y, 76, 62, 9, 12)));
+            p = rgb_mix(p, hex(c->look.nose), paw);
+            *px = pack(p.r, p.g, p.b);
+        }
+}
+
 /* ---------- 画各个部件，都只画在 k 之内 ---------- */
 typedef struct { uint16_t *fb; cat_rect_t k; const cat_look_t *l; } ctx_t;
 
@@ -362,6 +387,10 @@ static int layout(const cat_t *c, cat_item_t *list)
 {
     const cat_pose_t *s = &c->cur;
     int n = 0;
+    if (c->away) {
+        if (c->ring >= 0) add(list, &n, IT_RING, (cat_rect_t){0, 0, CAT_S, CAT_S})->p[0] = floorf(minf(1, c->ring) * 400) / 400;
+        return n;
+    }
     float shx = s->tremble * sinf(c->t * 71), shy = s->tremble * 0.6f * sinf(c->t * 57 + 1);
     float breath = sinf(c->t * 1.6f) * 1.5f;
     float gx = clampf(s->gaze_x + c->gx, -1, 1), gy = clampf(s->gaze_y + c->gy, -1, 1);
@@ -489,8 +518,17 @@ void cat_set_look(cat_t *c, const cat_look_t *look)
     c->look.eye_size = (uint8_t)imax(80, imin(115, look->eye_size));
     c->look.pupil = (uint8_t)imax(50, imin(130, look->pupil));
     if (c->look.pattern >= CAT_PATTERNS) c->look.pattern = CAT_PLAIN;
-    paint_bg(c);
+    if (c->away) paint_note(c);
+    else paint_bg(c);
     c->all = true;
+}
+
+void cat_set_away(cat_t *c, bool away)
+{
+    if (c->away == away) return;
+    c->away = away;
+    cat_look_t l = c->look;
+    cat_set_look(c, &l);
 }
 
 void cat_set_mood(cat_t *c, int mood) { if (mood >= 0 && mood < CAT_MOODS) c->mood = mood; }

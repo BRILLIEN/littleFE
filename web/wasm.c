@@ -1,4 +1,5 @@
 /* 网页预览的接口：和固件用同一份 face/ 代码 */
+#include "brain.h"
 #include "cat_face.h"
 #define API(n) __attribute__((export_name(#n))) n
 static uint16_t bg[CAT_S * CAT_S], fb[CAT_S * CAT_S];
@@ -41,3 +42,34 @@ int API(frame)(float dt) /* 返回重画的像素数 */
             }
     return n;
 }
+
+/* ---------- 过日子 ---------- */
+static brain_t brain;
+static checkin_t ck;
+static brain_out_t out;
+void API(b_start)(double now, uint32_t seed) { ck_init(&ck, (int32_t)(now / 86400)), brain_init(&brain, (int64_t)now, seed); }
+void API(b_step)(double secs) { brain_update(&brain, &ck, brain.now + (int64_t)secs); }
+int API(b_say)(void) { return brain_say(&brain); }
+double API(b_now)(void) { return (double)brain.now; }
+void API(b_show)(void) /* 把脑子的决定交给脸 */
+{
+    brain_get(&brain, &ck, &out);
+    cat_set_away(&cat, out.away), cat_set_mood(&cat, out.mood), cat_set_ring(&cat, out.ring);
+}
+void API(b_home)(void) { cat_set_away(&cat, 0), cat_set_ring(&cat, -1); }
+int API(b_mood)(void) { return out.mood; }
+int API(b_why)(void) { return out.why; }
+int API(b_suggest)(void) { return out.suggest; }
+int API(b_trait)(void) { return brain_trait(&brain); }
+int API(b_usual)(void) { return brain_usual_hour(&brain); }
+int API(b_asleep)(void) { return brain.asleep; }
+void API(b_stroke)(void) { brain_stroke(&brain); }
+void API(b_poke)(void) { brain_poke(&brain); }
+void API(b_steps)(int n) { brain_steps(&brain, &ck, (uint32_t)n); }
+void API(b_exercise)(int k, int n) { brain_exercise(&brain, &ck, k, (uint16_t)n); }
+int API(b_rest)(void) { return ck_rest(&ck); }
+int API(b_today_steps)(void) { return (int)ck_day_steps(&ck, ck.today); }
+float API(b_progress)(void) { return ck_progress(&ck); }
+int API(b_streak)(void) { return ck_streak(&ck); }
+int API(b_misses)(void) { return ck_misses(&ck); }
+int API(b_day)(int back) { int32_t d = ck.today - back; return d < ck.start ? -1 : ck_is_done(&ck, d) ? 1 : ck_is_rest(&ck, d) ? 2 : 0; }
