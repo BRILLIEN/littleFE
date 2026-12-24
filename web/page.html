@@ -32,6 +32,11 @@ textarea{width:100%;height:64px;margin:0 0 8px;font:12px/1.5 ui-monospace,monosp
 #cal .d1{background:#4f8a3c;border-color:#4f8a3c;color:#fff}#cal .d0{background:#b5493a;border-color:#b5493a;color:#fff}#cal .d2{background:#4a7598;border-color:#4a7598;color:#fff}
 #log{list-style:none;margin:12px 0 0;padding:0;height:190px;overflow:auto;border-top:1px solid var(--line);font-size:14px}#log li{display:flex;gap:12px;padding:5px 0;border-bottom:1px solid var(--line)}
 #log time{color:var(--dim);flex:none;width:7.6em;font-variant-numeric:tabular-nums}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:8px 0 0}.bar i{display:block;height:100%;width:0;background:var(--on)}
+h3{font-size:14px;margin:16px 0 8px;font-weight:600}
+#wear button.lock{color:var(--dim);border-style:dashed}#wear small{display:block;font-size:12px;color:var(--dim)}#wear button[aria-pressed=true] small{color:inherit}
+#gifts{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;font-size:13px;text-align:center}#gifts span{border:1px dashed var(--line);border-radius:6px;padding:6px 2px;color:var(--dim)}
+#gifts .g{border-style:solid;color:var(--ink)}#gifts .t1{border-color:#4a7598}#gifts .t2{border-color:#c8961e;border-width:2px;padding:5px 1px}
 @media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}.stage{position:static}.shell{max-width:330px}}
 </style>
 </head>
@@ -52,6 +57,12 @@ textarea{width:100%;height:64px;margin:0 0 8px;font:12px/1.5 ui-monospace,monosp
 <div class="row" id="acts"></div>
 <ul id="log" aria-label="发生的事"></ul>
 </section>
+<section><h2>成长</h2>
+<div class="now"><span id="gstage"></span><span id="gpts"></span></div>
+<div class="bar"><i id="gbar"></i></div><p id="gnote"></p>
+<h3>配饰和特殊花纹</h3><div class="chips" id="wear"></div><p>虚线的还没解锁，点一下可以试看 4 秒。</p>
+<h3 id="gh"></h3><div id="gifts"></div>
+</section>
 <section><h2>毛色</h2><div class="chips" id="presets"></div></section>
 <section><h2>表情</h2><div class="chips" id="moods"></div></section>
 <section><h2>细节</h2><div class="grid" id="colors"></div>
@@ -71,18 +82,21 @@ const bin=Uint8Array.from(atob(WASM),c=>c.charCodeAt(0));
 const {instance}=await WebAssembly.instantiate(bin,{});
 const w=instance.exports;if(w._initialize)w._initialize();
 const str=p=>{const m=new Uint8Array(w.memory.buffer);let e=p;while(m[e])e++;return new TextDecoder().decode(m.slice(p,e))};
-const look=()=>new Uint32Array(w.memory.buffer,w.look_ptr(),12);
+const look=()=>new Uint32Array(w.memory.buffer,w.look_ptr(),13);
 const hex=v=>"#"+v.toString(16).padStart(6,"0");
-const valid=a=>Array.isArray(a)&&a.length===12&&a.every((v,i)=>Number.isInteger(v)&&v>=0&&v<=(i<8?0xFFFFFF:[2,115,130,3][i-8]));
+const valid=a=>Array.isArray(a)&&a.length===13&&a.every((v,i)=>Number.isInteger(v)&&v>=0&&v<=(i<8?0xFFFFFF:[4,115,130,3,6][i-8]));
 const key="littlefe-look-2";
 w.preset(0);
-try{const s=JSON.parse(localStorage.getItem(key));if(valid(s))look().set(s)}catch{}
+try{const s=JSON.parse(localStorage.getItem(key));if(s.length===12)s.push(0);if(valid(s))look().set(s)}catch{}
 w.start((Math.random()*1e9|0)+1);
-let base=0,over=-1,until=0,petted=0,speed=1,manual=false;
+let base=0,over=-1,until=0,trying=0,petted=0,speed=1,manual=false;
 const press=(box,i)=>[...box.children].forEach((b,k)=>b.setAttribute("aria-pressed",k===i));
 const btn=(box,text,fn)=>{const b=document.createElement("button");b.textContent=text;b.setAttribute("aria-pressed",false);b.onclick=fn;box.append(b)};
 const inputs=[];
-function sync(){const v=look();inputs.forEach((f,i)=>f&&f(v[i]));$("code").value=JSON.stringify([...v]);
+const WEARS=[1,2,3,4,5,6],itemOn=(i,v)=>i<6?v[12]===WEARS[i]:v[8]===i-3;
+const put=(i,on)=>{if(i<6)look()[12]=on?WEARS[i]:0;else look()[8]=on?i-3:0};
+function strip(){let n=0;for(let i=0;i<w.g_unlocks();i++)if(!w.g_unlocked(i)&&itemOn(i,look())){put(i,false);n++}return n}
+function sync(){const v=look();drawWear();inputs.forEach((f,i)=>f&&f(v[i]));$("code").value=JSON.stringify([...v]);
  let hit=-1;const now=[...v];for(let i=0;i<w.presets();i++){w.preset(i);if([...look()].every((x,k)=>x===now[k]))hit=i}look().set(now);press($("presets"),hit)}
 let queued=false;
 function changed(){sync();try{localStorage.setItem(key,JSON.stringify([...look()]))}catch{}
@@ -92,13 +106,13 @@ for(let i=0;i<w.moods();i++)btn($("moods"),CN[str(w.mood_name(i))],()=>{setSpeed
 COLORS.forEach((n,i)=>{const l=document.createElement("label"),c=document.createElement("input");c.type="color";l.append(n,c);$("colors").append(l);
  c.oninput=()=>{look()[i]=parseInt(c.value.slice(1),16);changed()};inputs[i]=v=>c.value=hex(v)});
 ["无","虎斑","三花"].forEach((n,i)=>btn($("pattern"),n,()=>{look()[8]=i;changed()}));
-inputs[8]=v=>press($("pattern"),v);
+inputs[8]=v=>press($("pattern"),v<3?v:-1);
 [["眼睛大小",80,115,"%"],["瞳孔大小",50,130,"%"],["每侧胡须",0,3,"根"]].forEach(([n,a,b,u],k)=>{const l=document.createElement("label"),r=document.createElement("input"),o=document.createElement("output"),s=document.createElement("span");
  l.className="sl";s.textContent=n;r.type="range";r.min=a;r.max=b;l.append(s,r,o);$("sliders").append(l);r.oninput=()=>{look()[9+k]=+r.value;changed()};inputs[9+k]=v=>{r.value=v;o.textContent=v+u}});
 $("ring").oninput=e=>{const v=+e.target.value;if(manual)w.ring(v/100);$("ringv").textContent=v<0?"隐藏":v+"%"};
 $("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("code").value);$("msg").textContent="已复制。"}catch{$("code").select();$("msg").textContent="已选中，请按 Ctrl+C 复制。"}};
-$("load").onclick=()=>{let a;try{a=JSON.parse($("code").value)}catch{}if(!valid(a)){$("msg").textContent="这段代码不完整或数值超出范围，没有套用。";return}look().set(a);changed();$("msg").textContent="已套用。"};
-sync();
+$("load").onclick=()=>{let a;try{a=JSON.parse($("code").value)}catch{}if(!valid(a)){$("msg").textContent="这段代码不完整或数值超出范围，没有套用。";return}look().set(a);const n=strip();changed();$("msg").textContent=n?"已套用，还没解锁的配饰或花纹先去掉了。":"已套用。"};
+strip();
 const cv=$("cv"),ctx=cv.getContext("2d"),idx=n=>Object.keys(CN).indexOf(n);
 const react=(n,s)=>{if(!manual)return;over=idx(n);until=performance.now()+s*1000;w.mood(over)};
 let rub=0,lx=0,ly=0,taps=0,tapT=0;
@@ -115,13 +129,30 @@ let ownerMode=0,hold=0,carry=0,seen="";
 const pad=n=>String(n).padStart(2,"0");
 const stamp=()=>{const n=w.b_now(),d=Math.floor(n/86400);return{d,h:Math.floor(n%86400/3600),m:Math.floor(n%3600/60),wd:WD[d%7]}};
 let day0=0;
+const STAGE=["幼猫","少年猫","成年猫","猫大王"],BY=["累计打卡","连续打卡","收集礼物"],UNIT=["天","天","种"],TIER=["","稀有的","传说级的"];
+function drawWear(){$("wear").replaceChildren();for(let i=0;i<w.g_unlocks();i++){const ok=w.g_unlocked(i),b=document.createElement("button"),s=document.createElement("small"),n=w.g_unlock_n(i),by=w.g_unlock_by(i);
+  b.textContent=str(w.g_unlock_name(i));if(!ok){b.className="lock";s.textContent=`${BY[by]} ${Math.min(w.g_have(i),n)}/${n} ${UNIT[by]}`;b.append(s)}
+  b.setAttribute("aria-pressed",ok?itemOn(i,look()):false);
+  b.onclick=()=>{if(ok){put(i,!itemOn(i,look()));trying=0;changed();return}
+   const keep=[...look()];put(i,true);w.apply();look().set(keep);trying=performance.now()+4000};$("wear").append(b)}}
+let gseen="";
+function drawGrowth(){const p=w.g_points(),s=w.g_stage(),k=[p,w.g_total(),stamp().d].join();if(k===gseen)return;gseen=k;
+ const a=w.g_stage_at(s),z=s<3?w.g_stage_at(s+1):0;$("gstage").textContent=STAGE[s];$("gpts").textContent=`成长值 ${p}`+(z?` / ${z}`:"");
+ $("gbar").style.width=(z?(p-a)/(z-a)*100:100)+"%";$("gnote").textContent=`陪伴 ${stamp().d-day0+1} 天，打卡 ${w.g_total()} 天。`+(z?`还差 ${z-p} 分长成${STAGE[s+1]}。`:"已经长到最大。");
+ let n=0;$("gifts").replaceChildren();for(let i=0;i<w.g_gifts();i++){const e=document.createElement("span"),c=w.g_gift(i);n+=c>0;if(c)e.className="g t"+w.g_gift_tier(i);e.textContent=c?str(w.g_gift_name(i))+(c>1?" ×"+c:""):"？";$("gifts").append(e)}
+ $("gh").textContent=`它带回来的礼物 ${n}/${w.g_gifts()}`;drawWear()}
+function growEvents(){let k;while(k=w.g_event()){const id=w.g_id();
+  if(k===1)log(`成长值 +${id}`);
+  if(k===2){log(`它长大了，现在是${STAGE[id]}`);if(speed>60)hold=performance.now()+1500}
+  if(k===3)log(`解锁：${str(w.g_unlock_name(id))}`);
+  if(k===4)log(`它叼回来一件${TIER[w.g_gift_tier(id)]}礼物：${str(w.g_gift_name(id))}`+(w.g_fresh()?"，第一次收到":"，重复的换成 3 点成长值"))}}
 function log(t){const s=stamp(),li=document.createElement("li"),tm=document.createElement("time"),sp=document.createElement("span");tm.textContent=`第${s.d-day0+1}天 ${pad(s.h)}:${pad(s.m)}`;sp.textContent=t;li.append(tm,sp);$("log").prepend(li);while($("log").children.length>150)$("log").lastChild.remove()}
-function drain(){const s=w.b_say();if(s&&SAY[s]){log(SAY[s]);if(speed>60&&s!==7)hold=performance.now()+(s===5||s===6?2500:s===4?1200:speed>3600?250:900)}return s}
-function show(){if(manual)return;w.b_show();const s=stamp(),why=w.b_why(),mood=CN[Object.keys(CN)[w.b_mood()]],u=w.b_usual();
+function drain(){const s=w.b_say();if(s&&SAY[s]){log(SAY[s]);if(speed>60&&s!==7&&(speed<86400||s===5||s===6))hold=performance.now()+(s===5||s===6?2500:s===4?1200:speed>3600?250:900)}growEvents();return s}
+function show(){drawGrowth();if(manual)return;w.b_show();const s=stamp(),why=w.b_why(),mood=CN[Object.keys(CN)[w.b_mood()]],u=w.b_usual();
  $("when").textContent=`第 ${s.d-day0+1} 天 周${s.wd} ${pad(s.h)}:${pad(s.m)}`;$("feel").textContent=why===6?"不在家":mood;
  $("state").textContent=(WHY[why]?WHY[why]+"。":"")+`今天 ${w.b_today_steps()} 步，进度 ${Math.round(w.b_progress()*100)}%。连续 ${w.b_streak()} 天。性格：${TRAIT[w.b_trait()]}`+(u>=0?`。记得你常在 ${u} 点运动`:"")+(why===6?"。走满 6000 步再做一项运动，就能找回它。":"");
  const cal=[6,5,4,3,2,1,0].map(b=>w.b_day(b)),k=cal.join()+s.d;if(k!==seen){seen=k;$("cal").replaceChildren(...cal.map((v,i)=>{const e=document.createElement("span"),d=s.d-6+i;e.textContent=v<0?"·":"周"+WD[d%7];if(v>0||v===0&&i<6&&d>day0)e.className="d"+v;e.title=["漏了","完成","休息"][v]||"";return e}))}}
-const SPEEDS=[["暂停",0],["实时",1],["10 分钟/秒",600],["1 小时/秒",3600],["4 小时/秒",14400]];
+const SPEEDS=[["暂停",0],["实时",1],["10 分钟/秒",600],["1 小时/秒",3600],["4 小时/秒",14400],["1 天/秒",86400]];
 function setSpeed(v){speed=v;press($("speed"),SPEEDS.findIndex(s=>s[1]===v));if(v&&manual){manual=false;over=-1;press($("moods"),-1)}if(!manual)show()}
 SPEEDS.forEach(([n,v])=>btn($("speed"),n,()=>setSpeed(v)));
 btn($("speed"),"重新开始",()=>restart());
@@ -131,17 +162,18 @@ const act=(n,f)=>{const b=document.createElement("button");b.textContent=n;b.onc
 act("走 2000 步",()=>{w.b_steps(2000);log("你走了 2000 步")});
 EX.forEach((n,i)=>{if(i<3)act(`${n} ${EXN[i]} 个`,()=>{w.b_exercise(i,EXN[i]);log(`你做了 ${EXN[i]} 个${n}`)})});
 act("用休息卡",()=>log(w.b_rest()?"你用了本周的休息卡":"休息卡用不了：这周用过了，或今天已完成"));
-function restart(){const d=new Date(),now=Math.floor(Date.now()/1000)-d.getTimezoneOffset()*60;w.b_start(Math.floor(now/86400)*86400+9*3600,(Math.random()*1e9|0)+1);day0=stamp().d;seen="";hold=0;carry=0;$("log").replaceChildren();log("它来到你家");setSpeed(speed||1)}
+function restart(){const d=new Date(),now=Math.floor(Date.now()/1000)-d.getTimezoneOffset()*60;w.b_start(Math.floor(now/86400)*86400+9*3600,(Math.random()*1e9|0)+1);day0=stamp().d;seen=gseen="";strip();changed();w.apply();hold=0;carry=0;$("log").replaceChildren();log("它来到你家");setSpeed(speed||1)}
 /* 自动主人：按小时走路，18 点做运动；"三天打鱼"练 3 天歇 5 天 */
 function owner(h){const d=stamp().d-day0,on=ownerMode===1||ownerMode===2&&d%8<3;if(!on)return;
  if(h===12)w.b_steps(2500);if(h===18){w.b_steps(3600);w.b_exercise(d%3?0:1,30)}if(h>9&&h<22&&h!==12&&h!==18)w.b_steps(60)}
 function live(dt){if(manual||!speed||performance.now()<hold)return;carry+=dt*speed;
- while(carry>=1){const n=Math.min(60,Math.floor(carry)),h=stamp().h;w.b_step(n);carry-=n;const k=stamp().h;if(k!==h)owner(k);if(drain()&&performance.now()<hold){carry=0;break}}
+ while(carry>=1){const n=Math.min(60,Math.floor(carry)),h=stamp().h;w.b_step(n);carry-=n;const k=stamp().h;if(k!==h)owner(k);drain();if(performance.now()<hold){carry=0;break}}
  show()}
 restart();
 const img=ctx.createImageData(466,466);
 function step(t){const dt=Math.min(.1,Math.max(0,(t-last)/1000));last=t;
  live(dt);
+ if(trying&&performance.now()>trying){trying=0;w.apply()}
  if(manual&&over>=0&&performance.now()>until){over=-1;w.mood(base)}
  if(w.frame(dt)){img.data.set(new Uint8ClampedArray(w.memory.buffer,w.pixels(),466*466*4));ctx.putImageData(img,0,0)}
  requestAnimationFrame(step)}

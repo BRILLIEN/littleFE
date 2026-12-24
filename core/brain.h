@@ -72,5 +72,6 @@ void brain_steps(brain_t *b, checkin_t *c, uint32_t n);
 void brain_workout(brain_t *b, int kind);          /* 开始某项运动；-1 结束 */
 void brain_exercise(brain_t *b, checkin_t *c, int kind, uint16_t amount);
 
+void brain_show(brain_t *b, int mood, int secs);    /* 外面的喜事（长大、收到礼物）：它醒着在家才表现 */
 int brain_usual_hour(const brain_t *b);            /* 你平时几点运动，-1 还不知道 */
 brain_trait_t brain_trait(const brain_t *b);

@@ -209,6 +209,8 @@ brain_say_t brain_say(brain_t *b)
     return s;
 }
 
+void brain_show(brain_t *b, int mood, int secs) { if (!b->away && !b->asleep) react(b, mood, secs); }
+
 /* 被碰到时的共同反应；返回 false：它不在，或刚被吵醒 */
 static bool touched(brain_t *b)
 {
@@ -242,7 +244,7 @@ void brain_steps(brain_t *b, checkin_t *c, uint32_t n)
     uint32_t s = b->hour_steps + n;
     b->hour_steps = s > UINT16_MAX ? UINT16_MAX : (uint16_t)s;
     if (n) moved(b);
-    if (s >= 1500) b->active_hours |= 1u << hour_of(b->now);
+    if (s >= 3000) b->active_hours |= 1u << hour_of(b->now);
 }
 void brain_workout(brain_t *b, int kind)
 {

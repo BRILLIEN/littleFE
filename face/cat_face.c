@@ -53,6 +53,48 @@ static float bar(float x, float y, float ax, float ay, float bx, float by, float
     return cov01(w / 2 - sqrtf(ex * ex + ey * ey) + 0.5f);
 }
 
+/* 不随表情动的配饰，直接画进底图；眼镜跟着眼睛走，另画 */
+static rgb_t wear(int what, rgb_t p, float x, float y)
+{
+    const rgb_t red = {226, 66, 52}, white = {255, 255, 255}, gold = {255, 205, 64}, dark = {150, 96, 20};
+    float dx = x - C;
+    switch (what) {
+    case WEAR_BAND: { /* 横过额头 */
+        float d = y - (74 - dx * dx * 0.0006f);
+        p = rgb_mix(p, red, cov01(21 - fabsf(d) + 0.5f)), p = rgb_mix(p, white, cov01(5 - fabsf(d) + 0.5f));
+        break;
+    }
+    case WEAR_BELL: { /* 下沿一圈项圈，中间一个铃铛 */
+        float d = y - (424 - dx * dx * 0.0011f);
+        p = rgb_mix(p, red, cov01(11 - fabsf(d) + 0.5f));
+        p = rgb_mix(p, dark, ell(x, y, C, 430, 27, 27)), p = rgb_mix(p, gold, ell(x, y, C, 430, 23, 23));
+        p = rgb_mix(p, dark, bar(x, y, C - 20, 428, C + 20, 428, 5)), p = rgb_mix(p, dark, maxf(ell(x, y, C, 440, 5, 5), bar(x, y, C, 440, C, 452, 4)));
+        break;
+    }
+    case WEAR_FLOWER: /* 左上角 */
+        for (int i = 0; i < 5; i++) p = rgb_mix(p, (rgb_t){255, 142, 172}, ell(x, y, 112 + 21 * sinf(i * 1.2566f), 82 - 21 * cosf(i * 1.2566f), 15, 15));
+        p = rgb_mix(p, gold, ell(x, y, 112, 82, 11, 11));
+        break;
+    case WEAR_STICKER: { /* 脸颊下方的五角星 */
+        float ax = x - 344, ay = y - 372, on = 1;
+        for (int i = 0, in = 0; i < 5; i++) { /* 在五条边里至少四条的内侧 */
+            in += ax * sinf(i * 1.2566f) + ay * cosf(i * 1.2566f) < 10;
+            if (i == 4) on = in >= 4;
+        }
+        if (on > 0 && ax * ax + ay * ay < 30 * 30) p = rgb_mix(p, gold, on);
+        break;
+    }
+    case WEAR_CROWN: { /* 头顶正中 */
+        float ax = fabsf(dx), peak = ax < 28 ? 30 + ax * 1.1f : 30 + (56 - ax) * 1.1f;
+        if (ax < 57) p = rgb_mix(p, gold, cov01(y - peak + 0.5f) * cov01(84 - y + 0.5f) * cov01(56 - ax + 0.5f));
+        p = rgb_mix(p, gold, maxf(ell(ax, y, 0, 27, 7, 7), ell(ax, y, 55, 27, 7, 7)));
+        p = rgb_mix(p, red, maxf(ell(ax, y, 0, 70, 7, 7), ell(ax, y, 34, 70, 5, 5)));
+        break;
+    }
+    }
+    return p;
+}
+
 /* 只有纯色色块：脸、头顶、下半脸，再加花纹 */
 static void paint_bg(cat_t *c)
 {
@@ -72,11 +114,26 @@ static void paint_bg(cat_t *c)
                 p = rgb_mix(p, cap, bar(sx, y, 58, -10, 48, 72, 24));
                 p = rgb_mix(p, cap, bar(sx, y, 240, 300, 204, 306, 18));
                 p = rgb_mix(p, cap, bar(sx, y, 226, 340, 190, 338, 18));
+            } else if (l->pattern == CAT_HEARTS || l->pattern == CAT_STARRY) {
+                static const float at[][3] = {{96, 74, 13}, {160, 34, 10}, {236, 62, 15}, {306, 28, 10}, {368, 78, 13}, {28, 190, 11}, {440, 190, 11}, {233, 134, 8}, {40, 280, 9}, {428, 282, 9}};
+                bool star = l->pattern == CAT_STARRY;
+                if (star) p = rgb_mix(p, cap, cov01((150 - sx * sx * 0.002f - y) * 0.8f + 0.5f));
+                for (unsigned i = 0; i < sizeof at / sizeof at[0]; i++) {
+                    float ax = x - at[i][0], ay = y - at[i][1], r = at[i][2];
+                    if (fabsf(ax) > r * 1.6f || fabsf(ay) > r * 1.6f) continue;
+                    float m = fabsf(ax) / r, n = fabsf(ay) / r;
+                    float on = star ? cov01((1 - m - n - 5 * m * n) * r * 0.7f + 0.5f)
+                                    : maxf(ell(fabsf(ax), ay, r * 0.46f, -r * 0.3f, r * 0.52f, r * 0.5f), cov01(r * 0.8f - ay - fabsf(ax) * 0.95f + 0.5f) * cov01(ay + r * 0.2f + 0.5f));
+                    p = rgb_mix(p, star ? (rgb_t){255, 236, 150} : hex(l->blush), on);
+                }
             } else { /* 头顶色块，中间垂下一个圆尖 */
                 float t = clampf(1 - sx / 78, 0, 1), edge = 84 - sx * sx * 0.0011f + 50 * t * t * (3 - 2 * t);
                 p = rgb_mix(p, cap, cov01((edge - y) * 0.8f + 0.5f));
             }
             p = rgb_mix(p, belly, ell(x, y, C, 452, 214, 158));
+            if (l->stage == 3) /* 猫大王：额头三道纹 */
+                p = rgb_mix(p, belly, maxf(bar(x, y, C, 100, C, 132, 11), bar(fabsf(x - C), y, 27, 98, 24, 122, 10)));
+            p = wear(l->wear, p, x, y);
             *px = pack(p.r, p.g, p.b);
         }
 }
@@ -278,9 +335,11 @@ static void draw_whiskers(const ctx_t *g, const cat_item_t *it)
 {
     float s = it->p[0], d = it->p[1];
     int n = (int)it->p[2];
+    static const float lens[4] = {20, 32, 42, 46}; /* 胡须随年龄变长 */
+    const float len = lens[g->l->stage];
     for (int i = 0; i < n; i++) {
         float o = i - (n - 1) * 0.5f, y = 344 + o * 21, x = 150 - fabsf(o) * 4;
-        const float pt[2][2] = {{C + s * x, y}, {C + s * (x + 42), y + o * 7 + d}};
+        const float pt[2][2] = {{C + s * x, y}, {C + s * (x + len), y + o * 7 + d}};
         stroke(g, pt, 2, 6, hex(g->l->whisker));
     }
 }
@@ -349,6 +408,20 @@ static void draw_zzz(const ctx_t *g, const cat_item_t *it)
     }
 }
 
+/* p: 0,1 左眼中心 2 右眼x 3 半径 */
+static void draw_glasses(const ctx_t *g, const cat_item_t *it)
+{
+    const float *p = it->p, r = p[3], y0 = p[1], in = (r - 6) * (r - 6), out = (r + 6) * (r + 6), k = 1 / (2 * r);
+    const rgb_t c = {52, 40, 44};
+    cat_rect_t b = cut(it->box, g->k);
+    EACH_PIXEL(b) {
+        float x = xi + 0.5f, y = yi + 0.5f - y0, dx = x - (x < C ? p[0] : p[2]), d = dx * dx + y * y, a = 0;
+        if (d >= in && d <= out) { a = (d - r * r) * k; a = cov01(4.5f - (a < 0 ? -a : a) + 0.5f); }
+        if (d > r * r && x > p[0] && x < p[2]) a = maxf(a, cov01(4 - fabsf(y + 8) + 0.5f)); /* 鼻梁 */
+        put(PX, c, a);
+    }
+}
+
 /* p: 0 进度 */
 static void draw_ring(const ctx_t *g, const cat_item_t *it)
 {
@@ -368,8 +441,8 @@ static void draw_ring(const ctx_t *g, const cat_item_t *it)
     }
 }
 
-enum { IT_BLUSH, IT_WHISKERS, IT_MOUTH, IT_EYE, IT_DROP, IT_ZZZ, IT_MARK, IT_RING };
-static void (*const draw[])(const ctx_t *, const cat_item_t *) = {draw_blush, draw_whiskers, draw_mouth, draw_eye, draw_drop, draw_zzz, draw_mark, draw_ring};
+enum { IT_BLUSH, IT_WHISKERS, IT_MOUTH, IT_EYE, IT_GLASSES, IT_DROP, IT_ZZZ, IT_MARK, IT_RING };
+static void (*const draw[])(const ctx_t *, const cat_item_t *) = {draw_blush, draw_whiskers, draw_mouth, draw_eye, draw_glasses, draw_drop, draw_zzz, draw_mark, draw_ring};
 
 /* ---------- 这一帧有哪些部件 ---------- */
 static float q8(float v) { return floorf(v * 8 + 0.5f) / 8; } /* 1/8 像素以内的变化不重画 */
@@ -382,6 +455,8 @@ static cat_item_t *add(cat_item_t *list, int *n, int kind, cat_rect_t b)
     it->kind = kind, it->box = b;
     return it;
 }
+
+static const float grown[4] = {1.12f, 1.05f, 1, 0.94f}; /* 越小眼睛越大 */
 
 static int layout(const cat_t *c, cat_item_t *list)
 {
@@ -396,11 +471,12 @@ static int layout(const cat_t *c, cat_item_t *list)
     float gx = clampf(s->gaze_x + c->gx, -1, 1), gy = clampf(s->gaze_y + c->gy, -1, 1);
     float ox = gx * 12 + shx, oy = gy * 9 + shy + breath; /* 五官跟着视线整体挪一点，像在转头 */
 
-    if (s->blush > 0.02f)
+    const float blush = maxf(s->blush, c->look.stage == 0 ? 0.6f : 0); /* 幼猫总是红脸蛋 */
+    if (blush > 0.02f)
         for (int e = -1; e <= 1; e += 2) {
             float x = q8(C + e * 140 + ox * 0.4f);
             cat_item_t *it = add(list, &n, IT_BLUSH, box(x - 28, 303, x + 28, 333));
-            it->p[0] = x, it->p[1] = q64(clampf(s->blush, 0, 1));
+            it->p[0] = x, it->p[1] = q64(clampf(blush, 0, 1));
         }
     int wn = imin(3, c->look.whiskers);
     for (int e = -1; e <= 1 && wn; e += 2) {
@@ -414,7 +490,7 @@ static int layout(const cat_t *c, cat_item_t *list)
         it->p[0] = x, it->p[1] = y, it->p[2] = q64(clampf(s->smile, -1.2f, 0.3f)), it->p[3] = open, it->p[4] = w;
     }
     for (int e = -1; e <= 1; e += 2) {
-        float r = q8(clampf(EYE_R * c->look.eye_size / 100.0f * (1 + s->size), 40, 100));
+        float r = q8(clampf(EYE_R * c->look.eye_size / 100.0f * grown[c->look.stage] * (1 + s->size), 40, 100));
         float x = q8(C + e * EYE_X + ox), y = q8(EYE_Y + oy), wink = fabsf(s->asym) > 0.7f ? maxf(0, e * s->asym) : 0;
         float up = clampf(s->lid_up + maxf(0, e * s->asym), 0, 1), lo = clampf(s->lid_low + wink, 0, 1);
         up = up + (1 - up) * c->blink, lo = lo + (1 - lo) * c->blink;
@@ -424,6 +500,11 @@ static int layout(const cat_t *c, cat_item_t *list)
         it->p[7] = q8(clampf(pr * (1 - 0.72f * clampf(s->slit, 0, 1)), 6, r * 0.92f)), it->p[8] = q8(clampf(pr * (1 + 0.12f * clampf(s->slit, 0, 1)), 8, r * 0.92f));
         it->p[9] = q8(gx * r * 0.2f), it->p[10] = q8(gy * r * 0.18f);
         it->p[11] = s->eye, it->p[12] = (float)e, it->p[13] = (int)s->eye == EYE_SPIRAL ? q8(fmodf(c->t * 5, 6.2831853f)) : 0;
+    }
+    if (c->look.wear == WEAR_GLASSES) {
+        float r = 97, x = q8(C - EYE_X + ox * 0.5f), y = q8(EYE_Y + oy * 0.5f);
+        cat_item_t *it = add(list, &n, IT_GLASSES, box(x - r - 7, y - r - 7, x + 2 * EYE_X + r + 7, y + r + 7));
+        it->p[0] = x, it->p[1] = y, it->p[2] = x + 2 * EYE_X, it->p[3] = r;
     }
     if (s->sweat > 0.05f) {
         float t = fmodf(c->t * 0.5f, 1), x = C + 150, y = q8(92 + 34 * t * t);
@@ -518,6 +599,8 @@ void cat_set_look(cat_t *c, const cat_look_t *look)
     c->look.eye_size = (uint8_t)imax(80, imin(115, look->eye_size));
     c->look.pupil = (uint8_t)imax(50, imin(130, look->pupil));
     if (c->look.pattern >= CAT_PATTERNS) c->look.pattern = CAT_PLAIN;
+    if (c->look.wear >= WEAR_COUNT) c->look.wear = WEAR_NONE;
+    if (c->look.stage > 3) c->look.stage = 2;
     if (c->away) paint_note(c);
     else paint_bg(c);
     c->all = true;

@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #define N (CAT_S * CAT_S)
+#define EXTRA (WEAR_COUNT - 1 + 2 + 4) /* 总表末尾：配饰、特殊花纹、四个年龄 */
 static uint16_t bg[N], a[N + 2], b[N];
 static cat_t c;
 static int fails, n;
@@ -12,11 +13,16 @@ static int fails, n;
 
 static int sheet(const char *path)
 {
-    enum { W = 8, H = 7, T = 233 };
+    enum { W = 8, H = 9, T = 233 };
     uint8_t *o = calloc(W * T * H * T, 3);
-    for (int i = 0; i < CAT_MOODS + cat_preset_count; i++) {
+    for (int i = 0; i < CAT_MOODS + cat_preset_count + EXTRA; i++) {
         cat_rect_t r[CAT_RECTS];
-        cat_init(&c, bg, &cat_presets[i < CAT_MOODS ? 0 : i - CAT_MOODS].look, 7);
+        int x = i - CAT_MOODS - cat_preset_count;
+        cat_look_t l = cat_presets[i < CAT_MOODS || x >= 0 ? 0 : i - CAT_MOODS].look;
+        if (x >= 0 && x < WEAR_COUNT - 1) l.wear = (uint8_t)(x + 1);
+        else if (x >= WEAR_COUNT - 1 && x < WEAR_COUNT + 1) l.pattern = (uint8_t)(CAT_HEARTS + x - WEAR_COUNT + 1);
+        else if (x >= 0) l.stage = (uint8_t)(x - WEAR_COUNT - 1);
+        cat_init(&c, bg, &l, 7);
         cat_set_mood(&c, i < CAT_MOODS ? i : CAT_NEUTRAL), cat_snap(&c);
         c.t = 1.2f;
         if (i == CAT_WORKOUT) cat_set_ring(&c, .7f);
@@ -44,6 +50,7 @@ int main(int argc, char **argv)
     OK(cat_render(&c, a, r) == 1 && r[0].x1 == CAT_S);
     for (int i = 0; i < CAT_MOODS * 2; i++) {
         cat_set_mood(&c, i * 17 % CAT_MOODS);
+        if (i % 15 == 14) { cat_look_t l = c.look; l.wear = (uint8_t)(i / 15 % 2 ? WEAR_NONE : WEAR_GLASSES), l.stage = (uint8_t)(i / 15 % 4); cat_set_look(&c, &l); }
         if (i % 9 == 4) cat_set_ring(&c, i / 100.0f);
         if (i % 9 == 7) cat_set_ring(&c, -1);
         if (i % 5 == 0) cat_look_at(&c, i % 2 ? 1 : -1, i % 3 ? 1 : -1, .4f);

@@ -7,7 +7,8 @@
 #define CAT_S 466 /* 屏幕边长 */
 
 /* ---------- 外貌：手机和网页改的就是它。颜色都是 0xRRGGBB ---------- */
-enum { CAT_PLAIN, CAT_TABBY, CAT_CALICO, CAT_PATTERNS };
+enum { CAT_PLAIN, CAT_TABBY, CAT_CALICO, CAT_HEARTS, CAT_STARRY, CAT_PATTERNS };
+enum { WEAR_NONE, WEAR_BAND, WEAR_BELL, WEAR_FLOWER, WEAR_GLASSES, WEAR_STICKER, WEAR_CROWN, WEAR_COUNT };
 typedef struct {
     uint32_t fur, cap, belly;  /* 三大色块：脸、头顶、下半脸 */
     uint32_t nose, line, whisker, blush, iris;
@@ -15,6 +16,8 @@ typedef struct {
     uint8_t eye_size;   /* %，80..115 */
     uint8_t pupil;      /* %，瞳孔大小，50..130 */
     uint8_t whiskers;   /* 每侧根数，0..3 */
+    uint8_t wear;       /* 配饰 WEAR_* */
+    uint8_t stage;      /* 0 幼猫（眼睛更大）.. 2 成年 3 猫大王；由成长决定 */
 } cat_look_t;
 
 typedef struct { const char *name; cat_look_t look; } cat_preset_t;

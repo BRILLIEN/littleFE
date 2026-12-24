@@ -1,15 +1,18 @@
 /* 网页预览的接口：和固件用同一份 face/ 代码 */
 #include "brain.h"
 #include "cat_face.h"
+#include "growth.h"
 #define API(n) __attribute__((export_name(#n))) n
 static uint16_t bg[CAT_S * CAT_S], fb[CAT_S * CAT_S];
 static uint32_t rgba[CAT_S * CAT_S];
-static uint32_t look[12];
+#define LOOK 13
+static uint32_t look[LOOK]; /* 顺序同 cat_look_t，不含 stage */
+static growth_t grow;
 static cat_t cat;
 static cat_look_t unpack(void)
 {
     const uint32_t *v = look;
-    return (cat_look_t){v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], (uint8_t)v[8], (uint8_t)v[9], (uint8_t)v[10], (uint8_t)v[11]};
+    return (cat_look_t){v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], (uint8_t)v[8], (uint8_t)v[9], (uint8_t)v[10], (uint8_t)v[11], (uint8_t)v[12], (uint8_t)growth_stage(&grow)};
 }
 uint32_t *API(look_ptr)(void) { return look; }
 uint32_t *API(pixels)(void) { return rgba; }
@@ -20,8 +23,8 @@ const char *API(preset_name)(int i) { return cat_presets[i].name; }
 void API(preset)(int i) /* 填进 look，不生效 */
 {
     const cat_look_t *l = &cat_presets[i].look;
-    const uint32_t v[12] = {l->fur, l->cap, l->belly, l->nose, l->line, l->whisker, l->blush, l->iris, l->pattern, l->eye_size, l->pupil, l->whiskers};
-    for (int k = 0; k < 12; k++) look[k] = v[k];
+    const uint32_t v[LOOK] = {l->fur, l->cap, l->belly, l->nose, l->line, l->whisker, l->blush, l->iris, l->pattern, l->eye_size, l->pupil, l->whiskers, look[12]}; /* 配饰不属于毛色，保留 */
+    for (int k = 0; k < LOOK; k++) look[k] = v[k];
 }
 void API(start)(uint32_t seed) { cat_look_t l = unpack(); cat_init(&cat, bg, &l, seed); }
 void API(apply)(void) { cat_look_t l = unpack(); cat_set_look(&cat, &l); }
@@ -47,7 +50,7 @@ int API(frame)(float dt) /* 返回重画的像素数 */
 static brain_t brain;
 static checkin_t ck;
 static brain_out_t out;
-void API(b_start)(double now, uint32_t seed) { ck_init(&ck, (int32_t)(now / 86400)), brain_init(&brain, (int64_t)now, seed); }
+void API(b_start)(double now, uint32_t seed) { ck_init(&ck, (int32_t)(now / 86400)), brain_init(&brain, (int64_t)now, seed), growth_init(&grow, (int32_t)(now / 86400), seed ^ 0x5bd1e995u); }
 void API(b_step)(double secs) { brain_update(&brain, &ck, brain.now + (int64_t)secs); }
 int API(b_say)(void) { return brain_say(&brain); }
 double API(b_now)(void) { return (double)brain.now; }
@@ -63,7 +66,7 @@ int API(b_suggest)(void) { return out.suggest; }
 int API(b_trait)(void) { return brain_trait(&brain); }
 int API(b_usual)(void) { return brain_usual_hour(&brain); }
 int API(b_asleep)(void) { return brain.asleep; }
-void API(b_stroke)(void) { brain_stroke(&brain); }
+void API(b_stroke)(void) { if (!brain.away) growth_stroke(&grow, ck.today); brain_stroke(&brain); }
 void API(b_poke)(void) { brain_poke(&brain); }
 void API(b_steps)(int n) { brain_steps(&brain, &ck, (uint32_t)n); }
 void API(b_exercise)(int k, int n) { brain_exercise(&brain, &ck, k, (uint16_t)n); }
@@ -73,3 +76,32 @@ float API(b_progress)(void) { return ck_progress(&ck); }
 int API(b_streak)(void) { return ck_streak(&ck); }
 int API(b_misses)(void) { return ck_misses(&ck); }
 int API(b_day)(int back) { int32_t d = ck.today - back; return d < ck.start ? -1 : ck_is_done(&ck, d) ? 1 : ck_is_rest(&ck, d) ? 2 : 0; }
+
+/* ---------- 成长 ---------- */
+static grow_event_t ev;
+int API(g_event)(void) /* 反复调用直到返回 0；长大时立刻换样子 */
+{
+    ev = growth_update(&grow, &ck, !brain.asleep && !brain.away);
+    if (ev.kind == GROW_STAGE) {
+        cat_look_t l = unpack();
+        cat_set_look(&cat, &l), brain_show(&brain, CAT_LOVE, 60);
+    } else if (ev.kind == GROW_GIFT)
+        brain_show(&brain, CAT_HAPPY, 60);
+    return ev.kind;
+}
+int API(g_id)(void) { return ev.id; }
+int API(g_fresh)(void) { return ev.fresh; }
+int API(g_points)(void) { return (int)grow.points; }
+int API(g_total)(void) { return grow.total; }
+int API(g_stage)(void) { return growth_stage(&grow); }
+int API(g_stage_at)(int s) { return (int)growth_stage_at(s); }
+int API(g_gifts)(void) { return GIFTS; }
+const char *API(g_gift_name)(int i) { return gift_list[i].name; }
+int API(g_gift_tier)(int i) { return gift_list[i].tier; }
+int API(g_gift)(int i) { return grow.gifts[i]; }
+int API(g_unlocks)(void) { return UN_COUNT; }
+const char *API(g_unlock_name)(int i) { return unlocks[i].name; }
+int API(g_unlock_by)(int i) { return unlocks[i].by; }
+int API(g_unlock_n)(int i) { return unlocks[i].n; }
+int API(g_have)(int i) { return growth_have(&grow, i); }
+int API(g_unlocked)(int i) { return growth_unlocked(&grow, i); }
