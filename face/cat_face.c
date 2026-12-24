@@ -141,6 +141,34 @@ static void paint_bg(cat_t *c)
 }
 
 /* 离家出走：空空的底色上一张歪着的字条，画着猫爪印。文字由上层叠加 */
+static void paint_nest(cat_t *c)
+{
+    const rgb_t back = {43, 52, 70}, paw = {111, 125, 148}, bed = {79, 109, 143}, pad = {223, 232, 238}, dent = {195, 208, 218};
+    static const int16_t track[4][2] = {{-83, -113}, {-28, -145}, {29, -117}, {85, -149}}, toe[4][2] = {{-11, -15}, {-4, -10}, {4, -10}, {11, -15}};
+    bool wand = c->away == CAT_SCENE_WAND;
+    for (int yi = 0; yi < CAT_S; yi++)
+        for (int xi = 0; xi < CAT_S; xi++) {
+            float x = xi + 0.5f - C, y = yi + 0.5f - C, m = 0;
+            uint16_t *px = &c->bg[yi * CAT_S + xi];
+            if (x * x + y * y > (C + 1) * (C + 1)) { *px = 0; continue; }
+            rgb_t p = back;
+            if (!wand && y < -90) /* 一串爪印，通向屏幕外 */
+                for (int i = 0; i < 4; i++) {
+                    float u = x - track[i][0], v = y - track[i][1];
+                    if (fabsf(u) > 20 || fabsf(v) > 26) continue;
+                    m = maxf(m, ell(u, v, 0, 0, 11, 9));
+                    for (int k = 0; k < 4; k++) m = maxf(m, ell(u, v, toe[k][0], toe[k][1], 4, 5));
+                }
+            p = rgb_mix(p, paw, m);
+            p = rgb_mix(p, bed, ell(x, y, 0, 67, 170, 72)), p = rgb_mix(p, pad, ell(x, y, 0, 51, 138, 48)), p = rgb_mix(p, dent, ell(x, y, 0, 61, 76, 22));
+            if (wand) { /* 三根羽毛挂在线上 */
+                p = rgb_mix(p, (rgb_t){255, 255, 255}, bar(x, y, 0, -240, 0, -70, 3));
+                p = rgb_mix(p, (rgb_t){226, 86, 111}, ell(x, y, -24, -22, 21, 56)), p = rgb_mix(p, (rgb_t){255, 211, 77}, ell(x, y, 24, -22, 21, 56));
+                p = rgb_mix(p, (rgb_t){74, 163, 223}, ell(x, y, 0, -12, 21, 62));
+            }
+            *px = pack(p.r, p.g, p.b);
+        }
+}
 static void paint_note(cat_t *c)
 {
     const rgb_t back = rgb_mix(hex(c->look.cap), (rgb_t){20, 18, 24}, 0.45f), shade = rgb_mix(back, (rgb_t){0, 0, 0}, 0.3f);
@@ -600,15 +628,16 @@ void cat_set_look(cat_t *c, const cat_look_t *look)
     c->look.pupil = (uint8_t)imax(50, imin(130, look->pupil));
     if (c->look.pattern >= CAT_PATTERNS) c->look.pattern = CAT_PLAIN;
     if (c->look.wear >= WEAR_COUNT) c->look.wear = WEAR_NONE;
-    if (c->away) paint_note(c);
+    if (c->away == CAT_SCENE_NOTE) paint_note(c);
+    else if (c->away) paint_nest(c);
     else paint_bg(c);
     c->all = true;
 }
 
-void cat_set_away(cat_t *c, bool away)
+void cat_set_away(cat_t *c, int away)
 {
     if (c->away == away) return;
-    c->away = away;
+    c->away = (uint8_t)away;
     cat_look_t l = c->look;
     cat_set_look(c, &l);
 }

@@ -154,6 +154,36 @@ bool imu_read(float acc[3], float gyr[3])
     return true;
 }
 
+/* ---------- 时钟 PCF85063 ---------- */
+#define RTC 0x51
+static int bcd(uint8_t v) { return (v >> 4) * 10 + (v & 15); }
+static uint8_t tobcd(int v) { return (uint8_t)(v / 10 << 4 | v % 10); }
+/* 公历和天数互换，算法见 Howard Hinnant 的 days_from_civil */
+static int64_t days(int y, int m, int d)
+{
+    y -= m <= 2;
+    int era = y / 400, yoe = y - era * 400, doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    return era * 146097LL + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
+}
+int64_t clock_read(void)
+{
+    uint8_t d[7];
+    if (!get(RTC, 0x04, d, 7) || d[0] & 0x80) return 0; /* 最高位：停过，时间不可信 */
+    int s = bcd(d[0] & 0x7F), mi = bcd(d[1] & 0x7F), h = bcd(d[2] & 0x3F), day = bcd(d[3] & 0x3F), mo = bcd(d[5] & 0x1F), y = 2000 + bcd(d[6]);
+    if (y < 2026 || mo < 1 || mo > 12 || day < 1 || day > 31 || h > 23 || mi > 59 || s > 59) return 0;
+    return days(y, mo, day) * 86400 + h * 3600 + mi * 60 + s;
+}
+bool clock_write(int64_t t)
+{
+    int64_t z = t / 86400 + 719468;
+    int era = (int)(z / 146097), doe = (int)(z - era * 146097LL), yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365, doy = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy + 2) / 153;
+    int d = doy - (153 * mp + 2) / 5 + 1, m = mp < 10 ? mp + 3 : mp - 9, y = yoe + era * 400 + (m <= 2), s = (int)(t % 86400);
+    if (y < 2026 || y > 2099) return false;
+    uint8_t b[8] = {0x04, tobcd(s % 60), tobcd(s / 60 % 60), tobcd(s / 3600), tobcd(d), (uint8_t)((t / 86400 + 4) % 7), tobcd(m), tobcd(y - 2000)};
+    /* 先停表，写完再走，免得写到一半进位；24 小时制 */
+    return put(RTC, 0x00, 0x20) && i2c_master_write_to_device(I2C, RTC, b, sizeof b, SOON) == ESP_OK && put(RTC, 0x00, 0x00);
+}
+
 /* ---------- 电源 AXP2101：只读状态并打开电量计，不改充电和供电的设置 ---------- */
 #define PMU 0x34
 bool power_init(void)

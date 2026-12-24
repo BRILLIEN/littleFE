@@ -21,6 +21,10 @@ bool touch_read(int *x, int *y);             /* 正在按着返回 true */
 bool imu_init(void);
 bool imu_read(float acc[3], float gyr[3]);   /* g 和 度/秒，芯片自己的方向 */
 
+/* 时钟芯片：存的是本地时间，从 1970 年起的秒数。没设过或停过电返回 0 */
+int64_t clock_read(void);
+bool clock_write(int64_t local);
+
 typedef struct { int pct, mv; bool present, charging, usb; } power_t; /* pct、mv 读不到时为 -1 */
 bool power_init(void);
 bool power_read(power_t *p);

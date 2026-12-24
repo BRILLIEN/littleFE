@@ -5,11 +5,12 @@ CFLAGS = -std=c11 -Wall -Wextra -Werror -O2 -g -fsanitize=address,undefined
 test-web:
 	node tests/house_test.js
 
-test: build/checkin_test build/growth_test build/brain_test build/face_test
+test: build/checkin_test build/growth_test build/brain_test build/face_test build/link_test
 	./build/checkin_test
 	./build/growth_test
 	./build/brain_test
 	./build/face_test
+	./build/link_test
 
 build/checkin_test: tests/checkin_test.c core/checkin.c core/checkin.h
 	mkdir -p build
@@ -26,5 +27,9 @@ build/brain_test: tests/brain_test.c core/brain.c core/brain.h core/checkin.c co
 build/face_test: tests/face_test.c face/cat_face.c face/cat_moods.c face/cat_face.h
 	mkdir -p build
 	$(CC) $(CFLAGS) -Iface tests/face_test.c face/cat_face.c face/cat_moods.c -lm -o $@
+
+build/link_test: tests/link_test.c $(wildcard core/*.c core/*.h face/*.c face/*.h)
+	mkdir -p build
+	$(CC) $(CFLAGS) -Icore -Iface tests/link_test.c core/*.c face/*.c -lm -o $@
 
 .PHONY: test

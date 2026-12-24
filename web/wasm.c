@@ -2,6 +2,7 @@
 #include "brain.h"
 #include "cat_face.h"
 #include "growth.h"
+#include "pet.h"
 #define API(n) __attribute__((export_name(#n))) n
 static uint16_t bg[CAT_S * CAT_S], fb[CAT_S * CAT_S];
 static uint32_t rgba[CAT_S * CAT_S];
@@ -119,14 +120,41 @@ void API(cfg_set)(int k, int v)
 }
 int API(b_phone)(int mins) { return ck_phone(&ck, ck.today, ck_day_steps(&ck, ck.today), (uint16_t)mins); } /* 健康 App 记下的一次运动 */
 int API(b_ex)(int k) { return ck.detail[ck.today % CK_DETAIL].ex[k]; }
-typedef struct { uint32_t magic; brain_t b; checkin_t c; growth_t g; } save_t;
 static save_t save;
 int API(save_size)(void) { return sizeof save; }
 uint8_t *API(save_ptr)(void) { return (uint8_t *)&save; }
-void API(save_put)(void) { save = (save_t){0x6C666531u, brain, ck, grow}; }
+void API(save_put)(void) { save_pack(&save, &brain, &ck, &grow); }
 int API(save_get)(void) /* 存档对不上就不用，返回 0 */
 {
-    if (save.magic != 0x6C666531u || save.b.version != brain.version || save.c.version != ck.version || save.g.version != grow.version) return 0;
+    if (!save_ok(&save)) return 0;
     brain = save.b, ck = save.c, grow = save.g;
     return 1;
 }
+uint32_t API(save_sum)(void) { return save_crc(&save, sizeof save); }
+int API(b_act)(int a, int x, int y) { return pet_act(&brain, &ck, &grow, a, x, y); }
+int API(b_start_day)(void) { return ck.start; }
+
+/* ---------- 模拟的板子：和固件跑同一份 core/pet.c。页面另开一个 wasm 实例来当它 ---------- */
+static pet_t pet;
+static uint8_t box[8192], in[256]; /* 发件箱：[长度][一帧]... */
+static int box_n;
+static void post(void *ctx, const uint8_t *f, int n)
+{
+    (void)ctx;
+    if (box_n + n + 1 > (int)sizeof box) return;
+    box[box_n++] = (uint8_t)n, memcpy(box + box_n, f, (size_t)n), box_n += n;
+}
+void API(p_start)(double local, uint32_t seed) { pet_init(&pet, look, post, 0), pet_set_time(&pet, (int64_t)local), pet_born(&pet, seed), pet.battery = 82; }
+void API(p_tick)(double ms) { pet_tick(&pet, (int64_t)ms), pet_show(&pet, &cat); }
+void API(p_up)(int max) { pet_link_up(&pet, max); }
+void API(p_down)(void) { pet_link_down(&pet), box_n = 0; }
+uint8_t *API(p_in)(void) { return in; }
+void API(p_rx)(int n) { pet_rx(&pet, in, n); }
+uint8_t *API(p_box)(void) { return box; }
+int API(p_take)(void) { int n = box_n; box_n = 0; return n; } /* 取走后，在下一次调用前读完 */
+void API(p_boot)(void) { if (pet.asking) pet_confirm(&pet); }
+void API(p_shake)(void) { pet_shake(&pet); }
+void API(p_aim)(float x, float y) { pet_aim(&pet, x, y); }
+void API(p_touch)(int act) { pet_touch(&pet, act); }
+int API(p_state)(void) { return pet.where | pet.asking << 2 | pet.wand << 3; }
+int API(p_steps)(void) { return (int)ck_day_steps(&pet.c, pet.c.today); }

@@ -1,8 +1,8 @@
 /* 手机版原型。规则全在 core/、face/（编译成 wasm）和 house.js 里，这里只管界面。 */
 (async () => {
   const $ = id => document.getElementById(id), NAMES = Object.keys(CN), idx = n => NAMES.indexOf(n);
-  const { instance } = await WebAssembly.instantiate(Uint8Array.from(atob(WASM), c => c.charCodeAt(0)), {});
-  const w = instance.exports; if (w._initialize) w._initialize();
+  const boot = async () => { const e = (await WebAssembly.instantiate(Uint8Array.from(atob(WASM), c => c.charCodeAt(0)), {})).instance.exports; if (e._initialize) e._initialize(); return e; };
+  const w = await boot();
   const str = p => { const m = new Uint8Array(w.memory.buffer); let e = p; while (m[e]) e++; return new TextDecoder().decode(m.slice(p, e)); };
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
   const btn = (box, text, fn) => { const b = el("button", text); b.onclick = fn; box.append(b); return b; };
@@ -18,23 +18,23 @@
   const KEY = "littlefe-app-1", LOGS = [];
   let day0 = 0, speed = 1, dead = false;
   const b64 = u => btoa(String.fromCharCode(...u)), un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const grab = () => { w.save_put(); return { bytes: new Uint8Array(w.memory.buffer, w.save_ptr(), w.save_size()).slice(), sum: w.save_sum() >>> 0 }; };
+  function fill(u, sum) { if (u.length !== w.save_size()) return false; new Uint8Array(w.memory.buffer, w.save_ptr(), u.length).set(u); return (sum === undefined || w.save_sum() >>> 0 === sum) && !!w.save_get(); }
+  const pack = () => ({ cat: b64(grab().bytes), look: [...lookNow()], out: hs.out, day0, log: LOGS.slice(0, 40) });
   function save() {
-    if (dead) return;
-    w.save_put();
-    const s = { cat: b64(new Uint8Array(w.memory.buffer, w.save_ptr(), w.save_size())), look: [...lookNow()], out: hs.out, day0, log: LOGS.slice(0, 40) };
-    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 存不了就算了，照常玩 */ }
+    if (dead || demo) return; /* 连着板子时，猫由板子存 */
+    try { localStorage.setItem(KEY, JSON.stringify(pack())); } catch { /* 存不了就算了，照常玩 */ }
   }
   function load() {
-    try {
-      const s = JSON.parse(localStorage.getItem(KEY)), u = un64(s.cat);
-      if (u.length !== w.save_size() || !valid(s.look)) return null;
-      new Uint8Array(w.memory.buffer, w.save_ptr(), u.length).set(u);
-      return w.save_get() ? s : null;
-    } catch { return null; }
+    try { const s = JSON.parse(localStorage.getItem(KEY)); return valid(s.look) && fill(un64(s.cat)) ? s : null; } catch { return null; }
   }
 
   /* ---------- 小猫的日子 ---------- */
   const hs = makeHouse();
+  /* 连着板子时：link.mine 表示猫在手机里，由这里过日子；否则这里只是板子的镜子，操作都发过去 */
+  let link = null, demo = null;
+  const mirror = () => !!demo && !link.mine;
+  const act = (a, x, y) => { if (!mirror()) return w.b_act(a, x || 0, y || 0); if (link.state === "on") link.act(a, x, y); else tell("板子没连上，等它回来"); return 1; };
   let hold = 0, carry = 0, working = null, over = -1, overUntil = 0, trying = 0, noteUntil = 0, note = "";
   const tell = (s, secs = 3.5) => { if (s) { note = s; noteUntil = performance.now() + secs * 1000; } };
   function drawLog() { $("log").replaceChildren(...LOGS.slice(0, 40).map(([t, s]) => { const li = el("li"); li.append(el("time", t), el("span", s)); return li; })); }
@@ -44,26 +44,30 @@
   function push(s) { text("ptxt", s); $("push").hidden = false; pushT = performance.now() + 5000; }
   $("push").onclick = () => { $("push").hidden = true; location.hash = "sport"; };
   function grew() {
-    for (let k; (k = w.g_event());) {
-      const id = w.g_id();
+    for (let k; (k = w.g_event());) grewOne(k, w.g_id(), w.g_fresh());
+  }
+  function grewOne(k, id, fresh) {
       if (k === 1) log(`成长值 +${id}`);
       if (k === 2) { log(`亲密度升到 ${id} 级，解锁功能：${str(w.g_feature_name(id - 2))}`); push(`我们的亲密度 ${id} 级了`); }
       if (k === 3) log(`解锁：${str(w.g_unlock_name(id))}`);
-      if (k === 4) { const n = str(w.g_gift_name(id)); log(`它叼回来一件${TIER[w.g_gift_tier(id)]}礼物：${n}` + (w.g_fresh() ? "，第一次收到" : "，重复的换成 3 点成长值")); push(`给你带了${n}`); }
-    }
+      if (k === 4) { const n = str(w.g_gift_name(id)); log(`它叼回来一件${TIER[w.g_gift_tier(id)]}礼物：${n}` + (fresh ? "，第一次收到" : "，重复的换成 3 点成长值")); push(`给你带了${n}`); }
   }
   function drain() {
-    const s = w.b_say();
-    if (s && SAY[s]) { log(SAY[s]); if (PUSH[s]) push(PUSH[s]); if (speed > 60 && PUSH[s] && (speed < 86400 || s === 5 || s === 6)) hold = performance.now() + (s > 4 ? 2500 : speed > 3600 ? 250 : 900); }
+    if (mirror()) return;
+    said(w.b_say());
     grew();
   }
-  const did = f => { f(); w.b_step(1); drain(); show(); save(); };
+  function said(s) {
+    if (s && SAY[s]) { log(SAY[s]); if (PUSH[s]) push(PUSH[s]); if (speed > 60 && PUSH[s] && (speed < 86400 || s === 5 || s === 6)) hold = performance.now() + (s > 4 ? 2500 : speed > 3600 ? 250 : 900); }
+  }
+  const did = f => { f(); if (!demo) w.b_step(1); drain(); show(); save(); };
   const goal = () => w.cfg(4);
   const away = () => w.b_why() === 6, asleep = () => w.b_mood() === idx("asleep");
 
   function live(dt) {
-    if (!speed || performance.now() < hold) return;
-    if (speed === 1) carry = Math.max(carry + dt, Math.min(3600, localNow() - w.b_now())); /* 实时：切回来时补上离开的时间 */
+    if (!speed || performance.now() < hold || mirror()) return;
+    if (demo) carry = localNow() - w.b_now(); /* 和板子用同一个时间 */
+    else if (speed === 1) carry = Math.max(carry + dt, Math.min(3600, localNow() - w.b_now())); /* 实时：切回来时补上离开的时间 */
     else carry += dt * speed;
     while (carry >= 1) { const n = Math.min(60, Math.floor(carry)); w.b_step(n); carry -= n; drain(); if (performance.now() < hold) { carry = 0; break; } }
   }
@@ -79,11 +83,13 @@
     const lost = why === 6;
     text("say", performance.now() < noteUntil ? note : lost ? "它离家出走了，只留下一张字条" : hs.out ? hs.text() : asleep() ? "它在板子上睡着了" : `它在板子上，心情：${CN[NAMES[w.b_mood()]]}`);
     text("state", lost ? `走满 ${goal()} 步，再做一项运动，就能找回它。` : (WHY[why] ? WHY[why] + "。" : "") + `今天走了 ${steps} 步，进度 ${Math.round(p * 100)}%`);
-    text("how", lost ? "" : hs.wand ? "手指在小屋里滑动来甩羽毛，滑到边上画面会跟过去。甩得太快它扑不到，会赌气。" : hs.out ? "点家具它会跑来玩，摸它会开心，左右拖动看整个小屋。" : "来回摸它的脸会开心，戳它会疼。");
+    text("how", lost ? "" : hs.wand && demo ? "拿着板子，顶边指向屏幕，像甩遥控器一样甩羽毛；手指滑动也可以。甩得太快它扑不到，会赌气。" : hs.wand ? "手指在小屋里滑动来甩羽毛，滑到边上画面会跟过去。甩得太快它扑不到，会赌气。" : hs.out ? "点家具它会跑来玩，摸它会开心，左右拖动看整个小屋。" : "来回摸它的脸会开心，戳它会疼。");
     $("wand").disabled = lost || !hs.out; text("wand", hs.wand ? "放下逗猫棒" : "拿起逗猫棒");
-    $("swap").disabled = lost; text("swap", hs.out ? hs.cat.then === "gone" && hs.cat.act !== "gone" ? "正在回去" : "让它回板子" : "叫它来小屋");
+    const other = mirror() && link.where === LENT;
+    if (other && performance.now() >= noteUntil) text("say", "它还在别的手机里，或者上次没回家");
+    $("swap").disabled = lost || (!!demo && link.state !== "on"); text("swap", other ? "叫它回家" : hs.out ? hs.cat.then === "gone" && hs.cat.act !== "gone" ? "正在回去" : "让它回板子" : "叫它来小屋");
     $("big").hidden = hs.out || lost; $("mini").hidden = !hs.out;
-    text("where", lost ? "猫不在" : hs.out ? "猫在手机小屋里" : "猫在板子上");
+    text("where", lost ? "猫不在" : hs.out ? "猫在手机小屋里" : "猫在板子上"); showLink();
     /* 运动 */
     const done = w.b_day(0) === 1, exs = EX.map((_, i) => w.b_ex(i));
     text("steps", steps.toLocaleString("zh-CN")); text("goal", `目标 ${goal().toLocaleString("zh-CN")} 步，加任意一项运动`);
@@ -112,21 +118,22 @@
     const k = working; k.t += dt; k.n = Math.min(999, Math.floor(k.t * (k.i < 3 ? 4 : 10)));
     text("cnt", String(k.n)); text("wend", k.n >= EXN[k.i] ? "达标了，完成" : `结束，记下 ${k.n} ${k.i < 3 ? "个" : "秒"}`);
   }
-  $("wend").onclick = () => { const { i, n } = working; working = null; $("work").hidden = true; if (n) did(() => { w.b_exercise(i, n); log(`你做了 ${n} ${i < 3 ? "个" : "秒"}${EX[i]}`); }); else show(); };
-  $("rest").onclick = () => did(() => log(w.b_rest() ? "你用了本周的休息卡" : "休息卡用不了：这周已经用过了"));
+  $("wend").onclick = () => { const { i, n } = working; working = null; $("work").hidden = true; if (n) did(() => { act(3, i, n); log(`你做了 ${n} ${i < 3 ? "个" : "秒"}${EX[i]}`); }); else show(); };
+  $("rest").onclick = () => mirror() ? act(4) : did(() => log(w.b_rest() ? "你用了本周的休息卡" : "休息卡用不了：这周已经用过了"));
   text("hk", "模拟数据，正式版读 iPhone 的步数和运动");
-  $("sync").onclick = () => did(() => { const n = 300 + Math.floor(Math.random() * 900); w.b_steps(n); text("hk", `刚同步了 ${n} 步（模拟）`); log(`从手机同步了 ${n} 步`); });
+  $("sync").onclick = () => did(() => { const n = 300 + Math.floor(Math.random() * 900); act(2, n); text("hk", `刚同步了 ${n} 步（模拟）`); log(`从手机同步了 ${n} 步`); });
 
   /* ---------- 捏脸 ---------- */
   const inputs = [], WEARS = 6, itemOn = (i, v) => i < WEARS ? v[12] === i + 1 : v[8] === i - 3, put = (i, on) => { if (i < WEARS) lookNow()[12] = on ? i + 1 : 0; else lookNow()[8] = on ? i - 3 : 0; };
   const strip = () => { let n = 0; for (let i = 0; i < w.g_unlocks(); i++) if (!w.g_unlocked(i) && itemOn(i, lookNow())) { put(i, false); n++; } return n; };
-  let queued = false;
-  function changed() {
+  let queued = false, lookDirty = false, lookSent = 0;
+  function changed(quiet) {
     const v = lookNow(), now = [...v]; let hit = -1;
     inputs.forEach((f, i) => f && f(now[i])); $("code").value = JSON.stringify(now); drawWear();
     for (let i = 0; i < w.presets(); i++) { w.preset(i); if ([...lookNow()].every((x, k) => x === now[k])) hit = i; }
     lookNow().set(now); press($("presets"), hit);
     if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; trying = 0; w.apply(); save(); }); }
+    if (!quiet) lookDirty = true;
   }
   function drawWear() {
     $("wear").replaceChildren();
@@ -153,8 +160,8 @@
     let x0 = 0, y0 = 0, rub = 0, paid = 0;
     const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 2 - 1, (e.clientY - r.top) / r.height * 2 - 1]; };
     cv.onpointerdown = e => { [x0, y0] = at(e); rub = paid = 0; cv.setPointerCapture(e.pointerId); w.look_at(x0, y0, 1.2); };
-    cv.onpointermove = e => { const [x, y] = at(e); w.look_at(x, y, 1.2); if (e.buttons) { rub += Math.hypot(x - x0, y - y0); if (rub - paid > 2 && !away()) { paid = rub; over = -1; if (hs.out) react("love", 1.5); w.b_stroke(); drain(); } } x0 = x; y0 = y; };
-    cv.onpointerup = () => { if (rub < .15 && !away()) { over = -1; if (hs.out) react("ouch", 1); w.b_poke(); drain(); show(); } };
+    cv.onpointermove = e => { const [x, y] = at(e); w.look_at(x, y, 1.2); if (e.buttons) { rub += Math.hypot(x - x0, y - y0); if (rub - paid > 2 && !away()) { paid = rub; over = -1; if (hs.out) react("love", 1.5); act(0); drain(); } } x0 = x; y0 = y; };
+    cv.onpointerup = () => { if (rub < .15 && !away()) { over = -1; if (hs.out) react("ouch", 1); act(1); drain(); show(); } };
   }
 
   /* ---------- 小屋：竖屏只看得到一截，画面跟着猫走 ---------- */
@@ -162,11 +169,11 @@
   for (const k in ROOMS) { rooms[k] = new Image(); rooms[k].src = ROOMS[k]; }
   let zoom = 2, dpr = 1, vw = PW, cam = PW * .25, panned = 0, finger = null, drag = null;
   function size() {
-    dpr = devicePixelRatio || 1; const W = $("app").clientWidth, H = Math.min($("app").clientHeight * .64, W * 1.4);
+    dpr = devicePixelRatio || 1; const W = $("app").clientWidth, H = Math.min($("main").clientHeight * .69, W * 1.4);
     zoom = Math.max(1, Math.floor(H * dpr / PH)); const bw = Math.min(Math.ceil(W * dpr), PW * zoom);
     vw = bw / zoom; if (hc.width !== bw || hc.height !== PH * zoom) { hc.width = bw; hc.height = PH * zoom; hc.style.width = bw / dpr + "px"; hc.style.height = PH * zoom / dpr + "px"; hc.style.margin = "0 auto"; }
   }
-  new ResizeObserver(size).observe($("app"));
+  new ResizeObserver(size).observe($("main"));
   const hat = e => { const r = hc.getBoundingClientRect(); return [(e.clientX - r.left) * dpr / zoom, (e.clientY - r.top) * dpr / zoom]; }; /* 屏幕上的像素格 */
   const world = ([x, y]) => [(x + cam) * 3, y * 3];
   hc.onpointerdown = e => { hc.setPointerCapture(e.pointerId); finger = hat(e); const [x, y] = world(finger); drag = { x: finger[0], cam, moved: 0, rub: 0, cat: !hs.wand && hs.hit(x, y), touch: e.pointerType !== "mouse" }; };
@@ -190,17 +197,19 @@
     if (!hs.wand && speed !== 1) setSpeed(1);
     hs.setWand(!hs.wand); finger = null; show();
   };
-  $("swap").onclick = $("mini").onclick = () => { if (hs.out) hs.leave(); else { over = -1; hs.enter(); cam = 0; } show(); save(); };
+  $("swap").onclick = $("mini").onclick = () => { if (hs.out) hs.leave(); else if (demo) { if (link.where === LENT) link.recall(); else { link.take(); tell("正在叫它过来", 5); } } else { over = -1; hs.enter(); cam = 0; } show(); save(); };
   function drawStage(dt) {
     hs.update(dt, { asleep: asleep(), away: away(), fast: speed >= 3600 });
     for (const e of hs.events.splice(0)) {
       if (e === "catch" || e === "play") { if (w.b_play()) log(e === "play" ? "你陪它在小屋里玩，成长值 +3" : "你陪它玩逗猫棒，成长值 +3"); if (e === "catch") tell(`它抓住了！抓到 ${hs.catches} 次`, 1.8); drain(); }
-      if (e === "left") { tell("它回到板子上了", 2); save(); }
+      if (e === "left") { tell("它回到板子上了", 2); if (demo && link.mine) link.give(grab()); save(); }
     }
     if (tab !== "house") return;
     if (hs.wand) {
+      const tilt = link && link.aim && performance.now() - link.aimAt < 500 ? link.aim : null; /* 甩板子 */
+      if (tilt && !drag) finger = [(tilt[0] + 1) / 2 * vw, 18 + (tilt[1] + 1) / 2 * (PH - 48)];
       const p = finger || [vw / 2, 60], edge = vw * .2, v = p[0] < edge ? p[0] / edge - 1 : p[0] > vw - edge ? (p[0] - vw + edge) / edge : 0;
-      if (drag || !finger) cam += (finger ? lim(v, -1, 1) * 150 : lim(hs.cat.x / 3 - vw / 2 - cam, -80, 80)) * dt;
+      if (drag || tilt || !finger) cam += (finger ? lim(v, -1, 1) * 150 : lim(hs.cat.x / 3 - vw / 2 - cam, -80, 80)) * dt;
       const [x, y] = world(p); hs.aim(x, y - (drag && drag.touch ? 75 : 0));
     } else if (!drag && performance.now() > panned) cam += ((hs.out && hs.cat.act !== "gone" ? hs.cat.x / 3 : PW / 2) - vw / 2 - cam) * (1 - Math.exp(-dt * 2.5));
     cam = lim(cam, 0, Math.max(0, PW - vw));
@@ -213,12 +222,82 @@
   /* ---------- 我的 ---------- */
   const hours = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => [a + i, `${a + i}:00`]);
   const CFG = [[4, "每天目标步数", [3000, 4000, 6000, 8000, 10000].map(n => [n, n + " 步"])], [2, "没达标时几点开始催", hours(16, 21)], [3, "久坐多久叫我", [[0, "不叫"], [30, "30 分钟"], [60, "60 分钟"], [90, "90 分钟"]]], [0, "几点后安静", hours(21, 23)], [1, "几点起可以叫我", hours(6, 10)]];
-  function drawCfg() { $("cfg").replaceChildren(...CFG.map(([k, n, opts]) => { const l = el("label", null, "line"), s = el("select"); s.id = "cfg" + k; for (const [v, t] of opts) { const o = el("option", t); o.value = v; s.append(o); } s.value = w.cfg(k); s.onchange = () => { w.cfg_set(k, +s.value); did(() => 0); }; l.append(el("span", n), s); return l; })); }
+  function drawCfg() { $("cfg").replaceChildren(...CFG.map(([k, n, opts]) => { const l = el("label", null, "line"), s = el("select"); s.id = "cfg" + k; for (const [v, t] of opts) { const o = el("option", t); o.value = v; s.append(o); } s.value = w.cfg(k); s.onchange = () => { act(5, k, +s.value); did(() => 0); }; l.append(el("span", n), s); return l; })); }
   const SPEEDS = [["实时", 1], ["10 分钟/秒", 600], ["1 小时/秒", 3600], ["1 天/秒", 86400]];
   function setSpeed(v) { speed = v; carry = 0; press($("speed"), SPEEDS.findIndex(s => s[1] === v)); }
   SPEEDS.forEach(([n, v]) => btn($("speed"), n, () => setSpeed(v)));
-  $("walk").onclick = () => did(() => { w.b_steps(2000); log("你走了 2000 步"); text("rmsg", `今天一共 ${w.b_today_steps()} 步。`); });
-  $("gym").onclick = () => did(() => { w.b_phone(20); log("手机记下了 20 分钟运动"); text("rmsg", "运动已记下。"); });
+  $("walk").onclick = () => did(() => { act(2, 2000); log("你走了 2000 步"); text("rmsg", `今天一共 ${w.b_today_steps()} 步。`); });
+  $("gym").onclick = () => did(() => { act(6, 20); log("手机记下了 20 分钟运动"); text("rmsg", "运动已记下。"); });
+
+  /* ---------- 联动 ---------- */
+  let sim = null, wandSent = false, linkMsg = "", backAt = 0;
+  const say1 = s => { linkMsg = s; showLink(); };
+  function phoneKey() { /* 板子靠它认出这台手机 */
+    try { const s = localStorage.getItem("littlefe-key"); if (s) return un64(s); } catch { /* 下面新做一把 */ }
+    const k = crypto.getRandomValues(new Uint8Array(16)); try { localStorage.setItem("littlefe-key", b64(k)); } catch { /* 下次要重新允许 */ } return k;
+  }
+  function enterLink() { demo = pack(); LOGS.length = 0; drawLog(); seen = {}; over = -1; setSpeed(1); hs.out = false; hs.setWand(false); $("demo").hidden = true; }
+  function leaveLink() {
+    link = null; if (sim) { $("sim").hidden = true; sim = null; }
+    if (!demo) return; const s = demo; demo = null; fill(un64(s.cat)); lookNow().set(s.look); day0 = s.day0; LOGS.length = 0; LOGS.push(...s.log); drawLog(); seen = {}; changed(true); w.apply(); drawCfg();
+    hs.out = false; hs.setWand(false); if (s.out) hs.enter(); $("demo").hidden = false; wandSent = false; setSpeed(1);
+  }
+  const on = {
+    state() {
+      if (link.state === "off") { leaveLink(); showLink(); return; }
+      if (link.state === "on") { linkMsg = ""; $("push").hidden = true; if (!demo) { enterLink(); log("连上了板子"); } wandSent = false; }
+      if (link.state === "ask") push("在板子上按一下 BOOT 键，允许这台手机");
+      showLink();
+    },
+    info() { showLink(); },
+    error(s) { say1(s); if (s) tell(s); },
+    cat(bytes, sum, hand) { if (link.mine && !hand) return false; const g = w.cfg(4) + "," + w.cfg(0); if (!fill(bytes, sum)) return false; day0 = w.b_start_day(); if (g !== w.cfg(4) + "," + w.cfg(0) || !demo.shown) { demo.shown = true; drawCfg(); } return true; },
+    look(v) { if (valid(v) && !lookDirty) { lookNow().set(v); changed(true); } },
+    say(k, id, fresh) { if (link.mine) return; if (k) grewOne(k, id, fresh); else said(id); },
+    got() { hs.enter(); cam = 0; over = -1; tell("它从板子跳过来了"); log("它从板子跳进手机小屋"); location.hash = "house"; },
+    gone() { if (hs.out) { hs.out = false; hs.setWand(false); } log("它回到板子上了"); },
+    come() { if (hs.out) { hs.leave(); tell("你摇了摇板子，它要回去了"); } },
+  };
+  function showLink() {
+    const s = link ? link.state : "off", bat = link && link.battery >= 0 ? `，电量 ${link.battery}%` : "";
+    text("lk", { off: linkMsg || (navigator.bluetooth ? "还没连接" : "这个浏览器没有蓝牙功能，可以先用模拟板子"), opening: "正在连接", ask: "在板子上按一下 BOOT 键，允许这台手机", on: (sim ? "已连上模拟板子" : "已连上") + bat, wait: "断开了，正在重连。两分钟连不上，猫会自己回板子" }[s]);
+    $("ble").hidden = $("mock").hidden = s !== "off"; $("ble").disabled = !navigator.bluetooth; $("cut").hidden = s === "off";
+    $("aimc").hidden = !(demo && hs.wand);
+  }
+  function connect(wire) { linkMsg = ""; link = makeLink(wire, { key: phoneKey(), now: localNow, on }); link.open(); }
+  $("ble").onclick = () => connect(bleWire());
+  $("cut").onclick = () => { if (link.mine) link.give(grab()); const l = link; setTimeout(() => l.close(), l.mine ? 400 : 0); };
+  $("aimc").onclick = () => link.center();
+  addEventListener("pagehide", () => { if (link && link.mine) link.give(grab()); });
+  $("mock").onclick = async () => {
+    const b = await boot(), power = { on: true }; b.preset(0); b.start((Math.random() * 1e9 | 0) + 1); b.p_start(localNow(), (Math.random() * 1e9 | 0) + 1);
+    const c = document.createElement("canvas"); c.width = c.height = 466; const x = c.getContext("2d");
+    sim = { b, power, wire: simWire(b, power), c, x, img: x.createImageData(466, 466), out: $("simface").getContext("2d"), t0: performance.now(), aim: [0, 0], n: 0 };
+    text("sfar", "拿远"); $("sim").hidden = false; connect(sim.wire);
+  };
+  $("sboot").onclick = () => { if (sim) { sim.b.p_boot(); if (hs.wand) sim.aim = [0, 0]; } };
+  $("sshake").onclick = () => sim && sim.b.p_shake();
+  $("sfar").onclick = () => { if (!sim) return; sim.power.on = !sim.power.on; text("sfar", sim.power.on ? "拿远" : "拿近"); if (!sim.power.on) sim.wire.cut(); };
+  { const f = $("simface"); let x0 = 0, y0 = 0, rub = 0, paid = 0;
+    const at = e => { const r = f.getBoundingClientRect(); return [lim((e.clientX - r.left) / r.width * 2 - 1, -1, 1), lim((e.clientY - r.top) / r.height * 2 - 1, -1, 1)]; };
+    f.onpointerdown = e => { if (!sim) return; f.setPointerCapture(e.pointerId); [x0, y0] = at(e); rub = paid = 0; if (sim.b.p_state() & 8) sim.aim = [x0, y0]; };
+    f.onpointermove = e => { if (!sim || !e.buttons) return; const [x, y] = at(e); if (sim.b.p_state() & 8) sim.aim = [x, y]; else { sim.b.look_at(x, y, 1.2); rub += Math.hypot(x - x0, y - y0); if (rub - paid > 2) { paid = rub; sim.b.p_touch(0); } } x0 = x; y0 = y; };
+    f.onpointerup = () => { if (sim && !(sim.b.p_state() & 8) && rub < .15) sim.b.p_touch(1); };
+  }
+  function tickLink(t, dt) {
+    if (sim) {
+      const b = sim.b; b.p_tick(t - sim.t0); if ((sim.n += dt) > .033) { sim.n = 0; b.p_aim(...sim.aim); }
+      const s = b.p_state(); if (link) sim.wire.pump(); if (!sim) return;
+      if (b.frame(dt)) { sim.img.data.set(new Uint8ClampedArray(b.memory.buffer, b.pixels(), 466 * 466 * 4)); sim.x.putImageData(sim.img, 0, 0); sim.out.drawImage(sim.c, 0, 0); }
+      text("simtxt", s & 4 ? "有手机想连，按 BOOT 允许" : s & 8 ? "在板子上拖动，当作甩它" : (s & 3) === 1 ? "猫在手机里，摇一摇叫它回来" : "可以摸它、戳它");
+    }
+    if (!link) return;
+    link.tick();
+    if (!demo) return;
+    if (wandSent !== hs.wand && link.state === "on") { wandSent = hs.wand; link.wand(hs.wand); }
+    if (lookDirty && t - lookSent > 120 && link.state === "on") { lookDirty = false; lookSent = t; link.look(lookNow()); }
+    if (link.mine && t - backAt > 4000) { backAt = t; link.backup(grab()); }
+  }
   let sure = 0;
   $("reset").onclick = () => { if (performance.now() > sure) { sure = performance.now() + 4000; text("rmsg", "会清掉现在这只猫的进度，再点一次确认。"); return; } sure = 0; adopt(); text("rmsg", "新的小猫到家了。"); };
   function adopt() { const s = (Math.random() * 1e9 | 0) + 1; w.b_start(localNow(), s); day0 = stamp().d; LOGS.length = 0; log("它来到你家"); hold = carry = 0; seen = {}; strip(); changed(); drawCfg(); setSpeed(1); hs.out = false; hs.setWand(false); hs.enter(); show(); save(); }
@@ -250,6 +329,7 @@
   function frame(t) {
     const dt = lim((t - last) / 1000, 0, .1); last = t;
     live(dt);
+    tickLink(t, dt);
     if (working) tickWork(dt);
     if (trying && t > trying) { trying = 0; w.apply(); }
     if (over >= 0 && t > overUntil) over = -1;

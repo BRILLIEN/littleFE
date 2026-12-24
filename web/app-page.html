@@ -49,6 +49,8 @@ textarea{width:100%;height:84px;font-size:16px;background:var(--card);border:2px
 #lv{font-size:60px;line-height:1;font-weight:700}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:14px;text-align:center}.grid span{padding:12px 4px;border:2px dashed var(--card);color:var(--dim)}.grid .g{border-style:solid;border-color:var(--wood);color:var(--ink)}.grid .t2{background:var(--gold);color:#2b1d18}.grid small{display:block;font-size:13px}
 select{min-height:44px;padding:6px 10px;border:2px solid var(--wood);border-radius:0;background:var(--bg);font-size:16px}
 #log{list-style:none;margin:0;padding:0}#log li{display:flex;gap:12px;padding:8px 0;border-bottom:2px solid var(--card);font-size:15px}#log time{flex:none;width:7.4em;color:var(--dim);font-variant-numeric:tabular-nums}
+#sim{display:flex;gap:12px;align-items:center;padding:8px 12px;background:var(--card);border-top:2px solid var(--wood)}#sim .board{width:104px;flex:none;margin:0;padding:5px}#simface{touch-action:none;cursor:pointer}#simr{flex:1}#simr p{margin:2px 0 6px}#simr .chips{gap:6px}#simr button{padding:6px 10px}
+@media(min-width:900px){#sim{position:fixed;left:calc(50% + 250px);top:50%;width:200px;transform:translateY(-50%);flex-direction:column;border:2px solid var(--wood);text-align:center;padding:16px 12px}#sim .board{width:170px;padding:8px}#simr .chips{justify-content:center}}
 nav{display:grid;grid-template-columns:repeat(5,1fr);background:var(--night);padding-bottom:env(safe-area-inset-bottom,0px)}
 nav a{display:grid;justify-items:center;gap:2px;padding:8px 0 7px;min-height:56px;color:#c9bcae;text-decoration:none;font-size:13px}nav a[aria-current]{color:#b6e07a}nav svg{width:24px;height:24px;fill:currentColor;shape-rendering:crispEdges}
 #push{position:absolute;z-index:6;left:10px;right:10px;top:10px;display:flex;gap:10px;align-items:center;text-align:start;background:light-dark(#fffdf6,#3a3446);border:2px solid var(--wood);box-shadow:0 6px 0 #0003;padding:8px 12px}#push b{display:block;font-size:14px}#push canvas{width:42px;height:42px;border-radius:50%;flex:none}
@@ -63,7 +65,7 @@ nav a{display:grid;justify-items:center;gap:2px;padding:8px 0 7px;min-height:56p
 <div id="stage"><canvas id="hc" aria-label="猫的小屋，可以点家具、摸猫、拖动画面"></canvas><div id="big"><div class="board"><canvas class="face" id="bigface" width="466" height="466" aria-label="板子上的猫脸，可以摸和戳"></canvas></div></div><span id="clock"></span><button id="mini" aria-label="板子的屏幕，点一下让它回板子"><canvas id="nest" width="466" height="466"></canvas></button></div>
 <p id="say" role="status"></p><p class="dim" id="state"></p>
 <div class="two"><button id="wand" class="go">拿起逗猫棒</button><button id="swap"></button></div>
-<p class="dim" id="how"></p>
+<p class="dim" id="how"></p><button id="aimc" hidden>对准：板子指向屏幕中间时点我</button>
 </section>
 <section class="tab" id="sport" aria-label="运动">
 <div id="sum"><div class="board"><canvas class="face" width="466" height="466"></canvas></div><div style="flex:1"><div id="steps"></div><p class="dim" id="goal"></p><div class="bar"><i id="pbar"></i></div><p id="ptext"></p></div></div>
@@ -89,13 +91,15 @@ nav a{display:grid;justify-items:center;gap:2px;padding:8px 0 7px;min-height:56p
 </section>
 <section class="tab" id="me" aria-label="我的">
 <h1>我的小猫</h1>
-<div class="line"><span>板子<br><span class="dim">模拟连接，到货后换成蓝牙</span></span><span id="where"></span></div>
+<div class="line"><span>板子<br><span class="dim" id="lk" role="status"></span></span><span id="where" style="flex:none"></span></div>
+<div class="chips" style="margin-top:10px"><button id="ble" class="go">用蓝牙连接</button><button id="mock">用模拟板子试试</button><button id="cut" hidden>断开</button></div>
 <h2>目标和提醒</h2><div id="cfg"></div>
 <h2>发生的事</h2><ul id="log"></ul>
-<h2>演示工具</h2><p class="dim">只在原型里有，用来快进时间和模拟走路。</p>
-<div class="chips" id="speed"></div><div class="chips" style="margin-top:8px"><button id="walk">走 2000 步</button><button id="gym">手机记录 20 分钟运动</button><button id="reset">重新领养</button></div><p class="dim" id="rmsg" role="status"></p>
+<div id="demo"><h2>演示工具</h2><p class="dim">只在原型里有，用来快进时间和模拟走路。</p>
+<div class="chips" id="speed"></div><div class="chips" style="margin-top:8px"><button id="walk">走 2000 步</button><button id="gym">手机记录 20 分钟运动</button><button id="reset">重新领养</button></div><p class="dim" id="rmsg" role="status"></p></div>
 </section>
 </main>
+<aside id="sim" hidden aria-label="模拟的板子"><div class="board"><canvas id="simface" width="466" height="466" aria-label="模拟板子的屏幕"></canvas></div><div id="simr"><b>模拟的板子</b><p class="dim" id="simtxt" role="status"></p><div class="chips"><button id="sboot">BOOT</button><button id="sshake">摇一摇</button><button id="sfar">拿远</button></div></div></aside>
 <nav id="nav" aria-label="主导航"></nav>
 <div id="work" hidden role="dialog" aria-label="运动计数"><div class="board"><canvas class="face" width="466" height="466"></canvas></div><div id="wname"></div><div id="cnt"></div><p class="dim" id="wnote"></p><button id="wend"></button></div>
 <button id="push" hidden><canvas class="face" width="466" height="466"></canvas><span><b>小猫</b><span id="ptxt"></span></span></button>
@@ -104,6 +108,7 @@ nav a{display:grid;justify-items:center;gap:2px;padding:8px 0 7px;min-height:56p
 /*@ROOMS@*/
 /*@WORDS@*/
 /*@HOUSE@*/
+/*@LINK@*/
 </script>
 <script>
 const WASM="@WASM@";
