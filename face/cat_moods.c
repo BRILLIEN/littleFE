@@ -45,7 +45,7 @@ static const row_t rows[CAT_MOODS] = {
     M(CAT_SHY, "shy", .lid_up = .2f, .tilt = -12, .pupil = .25f, .gaze_x = -.9f, .gaze_y = .5f, .blush = 1, .mouth_w = -.3f),
     M(CAT_SMUG, "smug", .lid_up = .56f, .gaze_x = .5f, .mouth_w = .5f, .blush = 1, .whisker = -8),
     M(CAT_BORED, "bored", .lid_up = .5f, .pupil = -.2f, .smile = -.5f, .whisker = 6, .mark = MARK_DOTS),
-    M(CAT_SHOCKED, "shocked", .size = .18f, .pupil = -.78f, .mouth = 1, .mouth_w = -.1f, .whisker = -16, .tremble = 1, .mark = MARK_BANG),
+    M(CAT_SHOCKED, "shocked", .eye = EYE_BEAD, .size = -.12f, .mouth = 1, .mouth_w = -.1f, .whisker = -16, .tremble = 1, .mark = MARK_BANG),
     M(CAT_DISMAYED, "dismayed", .eye = EYE_BEAD, .size = .1f, .mouth = .5f, .smile = -1, .sweat = 1, .whisker = 8),
     M(CAT_PUZZLED, "puzzled", .asym = .4f, .pupil = -.1f, .gaze_x = .4f, .gaze_y = -.5f, .smile = -.5f, .mouth_w = -.3f, .mark = MARK_ASK),
 
