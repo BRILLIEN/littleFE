@@ -7,7 +7,7 @@
 #define CAT_S 466 /* 屏幕边长 */
 
 /* ---------- 外貌：手机和网页改的就是它。颜色都是 0xRRGGBB ---------- */
-enum { CAT_PLAIN, CAT_TABBY, CAT_CALICO, CAT_HEARTS, CAT_STARRY, CAT_PATTERNS };
+enum { CAT_PLAIN, CAT_TABBY, CAT_CALICO, CAT_HEARTS, CAT_STARRY, CAT_BLAZE, CAT_PATTERNS };
 enum { WEAR_NONE, WEAR_BAND, WEAR_BELL, WEAR_FLOWER, WEAR_GLASSES, WEAR_STICKER, WEAR_CROWN, WEAR_COUNT };
 typedef struct {
     uint32_t fur, cap, belly;  /* 三大色块：脸、头顶、下半脸 */

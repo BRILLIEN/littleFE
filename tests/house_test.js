@@ -5,13 +5,13 @@ const rng = s => () => ((s = s * 48271 % 2147483647) / 2147483647);
 const dt = 1 / 60;
 function run(h, secs, wave, env) {
   const seen = new Set();
-  let was = false;
+  let was = h.f.held;
   for (let t = 0; t < secs; t += dt) {
     if (wave) h.aim(...wave(t));
     h.update(dt, env);
     const c = h.cat; seen.add(c.act);
     ok([c.x, c.y, c.z, h.f.x, h.f.y].every(Number.isFinite) && c.z >= 0 && c.z < 260 && c.x > -100 && c.x < HW, "bounds " + c.act);
-    if (h.wand && !h.f.held && !was) ok(Math.hypot(h.f.x - h.tip.x, h.f.y - h.tip.y) < ROPE + 90 && h.f.y <= PLANE, "rope");
+    if (h.wand && !h.f.held && !was) ok(Math.hypot(h.f.x - h.tip.x, h.f.y - h.tip.y) < ROPE + 90 && h.f.y <= PLANE, `rope ${c.act} t=${t.toFixed(2)} f=${h.f.x|0},${h.f.y|0} tip=${h.tip.x|0},${h.tip.y|0}`);
     was = h.f.held;
   }
   return seen;

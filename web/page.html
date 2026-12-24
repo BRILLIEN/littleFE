@@ -93,8 +93,8 @@ const w=instance.exports;if(w._initialize)w._initialize();
 const str=p=>{const m=new Uint8Array(w.memory.buffer);let e=p;while(m[e])e++;return new TextDecoder().decode(m.slice(p,e))};
 const look=()=>new Uint32Array(w.memory.buffer,w.look_ptr(),13);
 const hex=v=>"#"+v.toString(16).padStart(6,"0");
-const valid=a=>Array.isArray(a)&&a.length===13&&a.every((v,i)=>Number.isInteger(v)&&v>=0&&v<=(i<8?0xFFFFFF:[4,115,130,3,6][i-8]));
-const key="littlefe-look-2";
+const valid=a=>Array.isArray(a)&&a.length===13&&a.every((v,i)=>Number.isInteger(v)&&v>=0&&v<=(i<8?0xFFFFFF:[5,115,130,3,6][i-8]));
+const key="littlefe-look-3";
 w.preset(0);
 try{const s=JSON.parse(localStorage.getItem(key));if(s.length===12)s.push(0);if(valid(s))look().set(s)}catch{}
 w.start((Math.random()*1e9|0)+1);
@@ -114,8 +114,8 @@ for(let i=0;i<w.presets();i++)btn($("presets"),str(w.preset_name(i)),()=>{w.pres
 for(let i=0;i<w.moods();i++)btn($("moods"),CN[str(w.mood_name(i))],()=>{setSpeed(0);w.b_home();w.ring(+$("ring").value/100);manual=true;base=i;over=-1;w.mood(i);press($("moods"),i)});
 COLORS.forEach((n,i)=>{const l=document.createElement("label"),c=document.createElement("input");c.type="color";l.append(n,c);$("colors").append(l);
  c.oninput=()=>{look()[i]=parseInt(c.value.slice(1),16);changed()};inputs[i]=v=>c.value=hex(v)});
-["无","虎斑","三花"].forEach((n,i)=>btn($("pattern"),n,()=>{look()[8]=i;changed()}));
-inputs[8]=v=>press($("pattern"),v<3?v:-1);
+const PAT=[0,1,2,5];["头顶","虎斑","三花","额头一点"].forEach((n,i)=>btn($("pattern"),n,()=>{look()[8]=PAT[i];changed()}));
+inputs[8]=v=>press($("pattern"),PAT.indexOf(v));
 [["眼睛大小",80,115,"%"],["瞳孔大小",50,130,"%"],["每侧胡须",0,3,"根"]].forEach(([n,a,b,u],k)=>{const l=document.createElement("label"),r=document.createElement("input"),o=document.createElement("output"),s=document.createElement("span");
  l.className="sl";s.textContent=n;r.type="range";r.min=a;r.max=b;l.append(s,r,o);$("sliders").append(l);r.oninput=()=>{look()[9+k]=+r.value;changed()};inputs[9+k]=v=>{r.value=v;o.textContent=v+u}});
 $("ring").oninput=e=>{const v=+e.target.value;if(manual)w.ring(v/100);$("ringv").textContent=v<0?"隐藏":v+"%"};

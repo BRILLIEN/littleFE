@@ -43,7 +43,7 @@ function makeHouse(rand = Math.random) {
     const k = 1 - Math.exp(-dt * 18), ox = f.x, oy = f.y;
     tip.x += (tip.gx - tip.x) * k; tip.y += (tip.gy - tip.y) * k;
     if (f.held) {
-      f.x = cat.x + cat.dir * 62; f.y = cat.y - cat.z - 50; f.vx = f.vy = 0;
+      f.x = cat.x + cat.dir * 40; f.y = cat.y - cat.z - 38; f.vx = f.vy = 0;
     } else {
       f.vy += 1500 * dt; f.vx *= Math.exp(-dt * 1.6); f.vy *= Math.exp(-dt * 1.6);
       f.x += f.vx * dt; f.y += f.vy * dt;
@@ -56,12 +56,12 @@ function makeHouse(rand = Math.random) {
     h.speed += (Math.hypot(f.vx, f.vy) - h.speed) * (1 - Math.exp(-dt * 6));
     h.still = h.speed < 40 ? h.still + dt : 0;
   }
-  const head = () => [cat.x + cat.dir * 55, cat.y - cat.z - 85];
+  const head = () => [cat.x + cat.dir * 36, cat.y - cat.z - 70];
   function leap() {
     const err = Math.min(1, h.speed / 600) * 170; /* 甩得越快越扑不准 */
     const tx = lim(f.x + lim(f.vx, -500, 500) * .22 + r(-err, err), 60, HW - 60), up = lim(PLANE - (f.y + f.vy * .08), 0, 270);
-    const high = up > 130, reach = lim(tx - cat.dir * 55 - cat.x, -270, 270);
-    jump = { x0: cat.x, dx: high ? reach * 1.6 : reach, hz: high ? up - 85 : 34, T: high ? .62 : .42, hit: high ? 1.25 : 1 };
+    const high = up > 115, reach = lim(tx - cat.dir * 36 - cat.x, -270, 270);
+    jump = { x0: cat.x, dx: high ? reach * 1.6 : reach, hz: high ? up - 70 : 30, T: high ? .62 : .42, hit: high ? 1.25 : 1 };
     cat.dir = tx >= cat.x ? 1 : -1; cat.stam -= .1; cat.chase = 0; act("leap", jump.T);
   }
 
@@ -87,7 +87,7 @@ function makeHouse(rand = Math.random) {
       cat.x = lim(jump.x0 + jump.dx * Math.min(1, u * jump.hit), 60, HW - 60); cat.z = 4 * jump.hz * u * (1 - u);
       cat.rot = (jump.hz > 60 ? -.7 : -.25) * (1 - 2 * u);
       const p = head();
-      if (Math.hypot(p[0] - f.x, p[1] - f.y) < 36 || u > .5 && jump.hz < 60 && Math.hypot(cat.x + cat.dir * 60 - f.x, PLANE - 20 - f.y) < 40) f.held = true;
+      if (Math.hypot(p[0] - f.x, p[1] - f.y) < 36 || u > .5 && jump.hz < 60 && Math.hypot(cat.x + cat.dir * 45 - f.x, PLANE - 20 - f.y) < 40) f.held = true;
       if (u < 1) break;
       cat.z = 0; cat.rot = 0;
       if (f.held) { h.catches++; h.row = 0; h.events.push("catch"); act("hold", r(1.2, 2.2)); }
@@ -139,7 +139,7 @@ function makeHouse(rand = Math.random) {
 /* ---------- 画面 ---------- */
 function drawHouse(g, h, v) { /* v: {look, face, hour, gifts:[数量], pat, away} */
   const { cat, f, tip } = h, T = Math.PI * 2, col = i => "#" + v.look[i].toString(16).padStart(6, "0");
-  const fur = col(0), cap = col(1), belly = col(2), line = col(4), pink = col(6), night = v.hour < 6 || v.hour >= 19, dusk = v.hour >= 17 && !night;
+  const fur = col(0), cap = col(1), belly = col(2), pink = col(6), night = v.hour < 6 || v.hour >= 19, dusk = v.hour >= 17 && !night;
   const E = (x, y, a, b, c, rot = 0) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b, rot, 0, T); g.fill(); };
   const R = (x, y, w, b, c, rad = 0) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, b, rad); g.fill(); };
   const P = (c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.closePath(); g.fill(); };
@@ -169,7 +169,7 @@ function drawHouse(g, h, v) { /* v: {look, face, hour, gifts:[数量], pat, away
   }
   function star(c) { P(c, ...Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 6 : 14, a = i * Math.PI / 5; return [Math.sin(a) * r, -Math.cos(a) * r]; })); }
 
-  if (v.away) { g.save(); g.translate(500, 470); g.rotate(-.08); R(-50, -32, 100, 60, "#fffaec", 3); L(line, 4, [-34, -16, 20, -16]); L(line, 4, [-34, -4, 30, -4]); E(26, 14, 8, 6, col(3)); [[14, 5], [22, 1], [30, 1], [38, 5]].forEach(p => E(p[0], p[1], 3, 4, col(3))); g.restore(); }
+  if (v.away) { g.save(); g.translate(500, 470); g.rotate(-.08); R(-50, -32, 100, 60, "#fffaec", 3); L("#3b2214", 4, [-34, -16, 20, -16]); L("#3b2214", 4, [-34, -4, 30, -4]); E(26, 14, 8, 6, col(3)); [[14, 5], [22, 1], [30, 1], [38, 5]].forEach(p => E(p[0], p[1], 3, 4, col(3))); g.restore(); }
   if (h.out && cat.act !== "gone") drawCat();
   if (inBed) { g.fillStyle = "#3f5a79"; g.beginPath(); g.ellipse(165, 478, 112, 34, 0, .12, Math.PI - .12); g.ellipse(165, 468, 100, 26, 0, Math.PI - .12, .12, true); g.fill(); }
   if (h.wand) {
@@ -180,42 +180,49 @@ function drawHouse(g, h, v) { /* v: {look, face, hour, gifts:[数量], pat, away
     g.save(); g.translate(f.x, f.y); g.rotate(a); E(-8, 14, 8, 22, "#e2566f", .4); E(8, 14, 8, 22, "#ffd34d", -.4); E(0, 17, 8, 25, "#4aa3df"); E(0, 0, 7, 7, "#fff"); g.restore();
   }
 
+  /* 比例：大头、大耳朵、小身子、短腿、长尾巴；纯色块，不描边 */
   function drawCat() {
-    const s = .82 + (cat.y - 380) / 120 * .16, a = cat.act, t = h.clock, tail = Math.sin(t * (a === "crouch" || a === "watch" ? 7 : 2)) * 14;
-    g.globalAlpha = .2; if (!inBed) E(cat.x, cat.y + 2, 74 * s * (1 - cat.z / 500), 12 * s, "#2a1408"); g.globalAlpha = 1;
+    const s = .9 + (cat.y - 380) / 120 * .18, a = cat.act, t = h.clock, tail = Math.sin(t * (a === "crouch" || a === "watch" ? 7 : 2)) * 12;
+    const solid = v.pat === 5, back2 = solid ? "#3a3745" : cap, soft = solid ? "#3a3745" : belly;
+    g.globalAlpha = .2; if (!inBed) E(cat.x, cat.y + 2, 54 * s * (1 - cat.z / 500), 9 * s, "#2a1408"); g.globalAlpha = 1;
     g.save(); g.translate(cat.x, cat.y - cat.z); g.scale(cat.dir * s, s);
-    const leg = (x, y, x2, y2, c = fur) => { L(c, 21, [x, y, x2, y2]); E(x2 + 4, y2 + 3, 13, 8, belly); };
-    const marks = (x, y, w) => { if (v.pat === 1) for (let i = -1; i < 2; i++) L(cap, 8, [x + i * w, y, x + i * w + 3, y + 22]); else if (v.pat === 2) { E(x - w, y + 14, 24, 14, cap); E(x + w, y + 10, 16, 10, "#3a3336"); } };
-    if (["walk", "stalk", "crouch", "leap", "miss", "hold", "watch", "eat"].includes(a)) { /* 四脚着地 */
-      const low = a === "crouch" ? 16 : a === "stalk" ? 9 : 0, wig = a === "crouch" ? Math.sin(cat.t * 24) * 4 : 0, k = a === "walk" || a === "stalk" ? Math.sin(cat.step) * 15 : 0, up = a === "leap";
+    const leg = (x, y, x2, y2, c = fur) => { L(c, 15, [x, y, x2, y2]); E(x2 + 3, y2 + 2, 9.5, 6, solid ? c : belly); };
+    /* 尾巴：一条曲线，末端一截是另一种颜色 */
+    const tl = (...p) => { L(solid ? fur : cap, 13, p); const q = u => [0, 1].map(i => (1 - u) ** 3 * p[i] + 3 * u * (1 - u) ** 2 * p[i + 2] + 3 * u * u * (1 - u) * p[i + 4] + u ** 3 * p[i + 6]); L(solid ? cap : belly, 13, [...q(.8), ...q(.9), ...q(1)]); };
+    const marks = (x, y, w) => { if (v.pat === 1) for (let i = -1; i < 2; i++) L(cap, 6, [x + i * w, y, x + i * w + 2, y + 14]); else if (v.pat === 2) { E(x - w, y + 10, 16, 10, cap); E(x + w, y + 8, 11, 8, "#3a3336"); } };
+    if (["walk", "stalk", "crouch", "leap", "miss", "hold", "watch", "eat"].includes(a)) {
+      const low = a === "crouch" ? 9 : a === "stalk" ? 5 : 0, wig = a === "crouch" ? Math.sin(cat.t * 24) * 3 : 0, k = a === "walk" || a === "stalk" ? Math.sin(cat.step * 1.3) * 9 : 0, up = a === "leap";
       if (up) g.rotate(cat.rot);
-      L(cap, 15, [-60, -70 + low * .3, -100, -72, -98 + tail * .3, -118 + tail, -82 + tail, -134]);
-      if (up) { leg(-48, -45, -88, -20, cap); leg(44, -52, 88, -64, cap); } else { leg(-38 + wig, -40 + low, -38 - k, -8, cap); leg(48, -40 + low, 48 - k, -8, cap); }
-      E(wig * .5, -58 + low, 72, a === "crouch" ? 32 : 36, fur); marks(-14, -92 + low, 24); E(8, -40 + low, 50, 15, belly);
-      if (up) { leg(-40, -40, -80, -6); leg(50, -45, 96, -46); } else { leg(-50 + wig, -40 + low, -50 + k, -6); leg(38, -40 + low, 38 + k, -6); }
-      const eat = a === "eat" ? 34 + Math.sin(t * 9) * 4 : 0;
-      head(62, -104 + low * 1.8 + eat, 47);
+      tl(-42, -38 + low * .5, -78, -34, -82 + tail * .3, -78 + tail, -62 + tail, -100);
+      if (up) { leg(-32, -26, -58, -8, back2); leg(26, -30, 56, -42, back2); } else { leg(-24 + wig, -24 + low, -24 - k, -6, back2); leg(26, -24 + low, 26 - k, -6, back2); }
+      E(-8 + wig * .5, -34 + low, 45, a === "crouch" ? 22 : 25, fur); marks(-18, -58 + low, 15); if (!solid) E(0, -22 + low, 32, 10, belly);
+      if (up) { leg(-26, -22, -52, 2); leg(30, -26, 64, -28); } else { leg(-34 + wig, -24 + low, -34 + k, -4); leg(17, -24 + low, 17 + k, -4); }
+      head(34, -76 + low * 1.6 + (a === "eat" ? 22 + Math.sin(t * 9) * 3 : 0), 54);
     } else if (a === "spent" || a === "loaf") {
-      const flat = a === "spent", br = Math.sin(t * (flat ? 8 : 2)) * 2;
-      L(cap, 15, [-58, -18, -100, -14, -112, -20 + tail * .2, -124, -8]);
-      E(-6, -30 - br / 2, 76, (flat ? 25 : 33) + br, fur); marks(-20, -58, 22);
-      if (flat) { leg(-50, -12, -84, -6); leg(40, -12, 104, -4); } else { E(42, -8, 22, 8, belly); }
-      head(56, flat ? -45 : -78, 47);
+      const flat = a === "spent", br = Math.sin(t * (flat ? 8 : 2)) * 1.5;
+      tl(-42, -12, -72, -6, -88, -8 + tail * .2, -98, -16);
+      E(-10, -20 - br / 2, 50, (flat ? 17 : 23) + br, fur); marks(-24, -40, 14);
+      if (flat) { leg(-34, -8, -60, -4); leg(28, -8, 84, -3); } else E(34, -5, 15, 6, soft);
+      head(32, flat ? -46 : -60, 54);
     } else if (a === "sleep") {
-      const br = Math.sin(t * 1.6) * 2; E(-8, -44 - br / 2, 78, 36 + br, fur); marks(-24, -76, 22); L(cap, 17, [-74, -34, -70, -4, 0, -2, 34, -12]); head(36, -48, 45);
+      const br = Math.sin(t * 1.6) * 1.5; E(-14, -28 - br / 2, 54, 26 + br, fur); marks(-30, -52, 14); head(24, -46, 54); tl(-60, -22, -62, 2, -10, 6, 32, -2);
     } else { /* 坐着；sulk 背对 */
       const back = a === "sulk";
-      L(cap, 15, [back ? 0 : -34, -14, -70, -4, -88, -16 + tail, -70, -36 + tail]);
-      E(0, -52, 45, 54, fur); marks(0, -88, 16);
-      if (!back) { E(0, -46, 27, 38, belly); E(-20, -5, 17, 9, belly); E(20, -5, 17, 9, belly); }
-      if (a === "scratch") { const k = Math.sin(t * 13) * 14; leg(18, -72, 56, -104 + k); leg(18, -66, 56, -98 - k); }
-      head(back ? 0 : 6, -120, 48, back);
-      if (a === "groom") { const k = Math.sin(t * 6) * 6; L(fur, 20, [28, -62, 36, -78, 30, -92 + k]); E(28, -96 + k, 12, 10, belly); }
+      tl(back ? 6 : -18, -8, -46, 4, -76, -4 + tail * .5, -62, -34 + tail);
+      E(0, -30, 29, 32, fur); marks(0, -50, 10);
+      if (!back) { E(0, -26, 16, 21, soft); E(-11, -3, 11, 6, soft); E(11, -3, 11, 6, soft); }
+      head(0, -92, 56, back);
+      if (a === "scratch") { const k = Math.sin(t * 13) * 10; leg(16, -40, 44, -62 + k); leg(14, -36, 44, -56 - k); }
+      if (a === "groom") { const k = Math.sin(t * 6) * 4; L(back2, 14, [18, -34, 26, -44, 18, -54 + k]); }
     }
     g.restore();
     function head(x, y, r, back) {
-      for (const d of [-1, 1]) { P(cap, [x + d * r * .92, y - r * .3], [x + d * r * .86, y - r * 1.38], [x + d * r * .2, y - r * .9]); P(pink, [x + d * r * .8, y - r * .5], [x + d * r * .77, y - r * 1.16], [x + d * r * .36, y - r * .88]); }
-      if (back) { E(x, y, r, r, fur); P(cap, [x - 26, y - 38], [x + 26, y - 38], [x, y + 14]); return; }
+      for (const d of [-1, 1]) { /* 耳朵：又大又宽，尖端略朝外，边是弧的 */
+        const ear = (k, c) => { const ax = x + d * r * .6, ay = y - r * .62; const q = (px, py) => [ax + (x + d * r * px - ax) * k, ay + (y + r * py - ay) * k];
+          g.fillStyle = c; g.beginPath(); g.moveTo(...q(.98, -.1)); g.quadraticCurveTo(...q(1.16, -.8), ...q(1.04, -1.62)); g.quadraticCurveTo(...q(.5, -1.36), ...q(.08, -.86)); g.closePath(); g.fill(); };
+        ear(1, solid ? fur : cap); if (!back) ear(.62, pink);
+      }
+      if (back) { E(x, y, r, r, fur); if (!solid) P(cap, [x - 26, y - 44], [x + 26, y - 44], [x, y + 8]); return; }
       g.save(); g.beginPath(); g.arc(x, y, r, 0, T); g.clip(); g.translate(x, y); g.scale(cat.dir, 1); /* 脸不镜像 */
       g.drawImage(v.face, -r * 1.02, -r * 1.02, r * 2.04, r * 2.04); g.restore();
     }
