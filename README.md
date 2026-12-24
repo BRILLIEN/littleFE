@@ -18,6 +18,8 @@
 | `hardware/shell/` | 猫耳外壳：打印文件、模型源文件和说明（试装版） |
 | `docs/overview.md` | 功能与预期汇总，先看这个 |
 | `web/app.html` | 手机 App 的可点击原型，由 `web/build.sh` 生成 |
+| `docs/flashing.md` | 刷机步骤和硬件检查 |
+| `firmware/` | 板子上的程序；`release/` 里是可以直接刷的文件 |
 | `docs/design.md` | 功能设计和待办 |
 
 ## 在 Linux 上运行测试
