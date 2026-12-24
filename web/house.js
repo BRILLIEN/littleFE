@@ -1,7 +1,7 @@
 /* 猫的小屋。makeHouse() 只管规则和运动，不碰画面，可在 node 里测试；drawHouse() 只管画。
    逗猫棒的输入只有一个点 house.aim(x, y)：现在来自鼠标，以后换成板子的姿态。 */
 const HW = 960, HH = 540, PLANE = 455, ROPE = 120;
-const SPOT = { bed: [150, 437], window: [483, 300], post: [800, 296], rug: [490, 455], bowl: [352, 322], door: [-90, 430] };
+const SPOT = { bed: [150, 437], window: [483, 300], post: [828, 296], rug: [490, 455], bowl: [711, 322], plush: [860, 318], door: [-90, 430] };
 
 function makeHouse(rand = Math.random) {
   const cat = { x: SPOT.door[0], y: 440, z: 0, dir: 1, act: "gone", t: 0, len: 1, step: 0, goal: null, then: "sit", stam: 1, rot: 0 };
@@ -28,6 +28,7 @@ function makeHouse(rand = Math.random) {
     if (k < .2) go(SPOT.window, "gaze", r(5, 10));
     else if (k < .35) go(SPOT.post, "scratch", r(2.5, 4));
     else if (k < .45) go(SPOT.bowl, "eat", r(3, 5));
+    else if (k < .55) go(SPOT.plush, "cuddle", r(8, 14));
     else if (k < .65) act("groom", r(3, 5));
     else if (k < .8) act("loaf", r(5, 10));
     else go([r(230, 850), r(330, 500)], "sit", r(3, 7));
@@ -118,7 +119,7 @@ function makeHouse(rand = Math.random) {
         if (env.asleep && cat.then !== "gone" && cat.then !== "sleep") go(SPOT.bed, "sleep", 9);
         if (moveTo(cat.goal[0], cat.goal[1], env.fast ? 2000 : cat.then === "gone" ? 230 : 115, dt)) {
           if (cat.then === "gone") { h.out = false; h.events.push("left"); }
-          if (cat.then === "scratch") cat.dir = 1; else if (cat.then === "eat") cat.dir = -1;
+          if (cat.then === "scratch") cat.dir = 1; else if (cat.then === "eat" || cat.then === "cuddle") cat.dir = -1;
           act(cat.then, cat.thenLen);
         }
         return;
@@ -129,8 +130,8 @@ function makeHouse(rand = Math.random) {
     if (h.wand) play(dt);
     else { cat.stam = Math.min(1, cat.stam + dt * .03); if (cat.t > cat.len) idle(); }
   };
-  h.mood = () => cat.act === "walk" && cat.then === "sleep" ? "sleepy" : ({ watch: "curious", stalk: "curious", crouch: "amazed", leap: "surprised", hold: "happy", miss: "puzzled", spent: "exhausted", sulk: "annoyed", eat: "content" })[cat.act];
-  h.text = () => ({ walk: cat.then === "gone" ? "它要回板子里了" : "它在屋里溜达", sit: "它坐着看你", gaze: "它在看窗外", scratch: "它在磨爪子", eat: "它在吃东西", groom: "它在舔爪子", loaf: "它趴着发呆", sleep: "它在窝里睡觉", watch: "它盯着羽毛", stalk: "它悄悄靠近", crouch: "它要扑了", leap: "它扑过去了", hold: "抓到了，它不肯松口", miss: "没扑到", spent: "它玩累了，趴着歇一会儿", sulk: "老是扑不到，它不玩了，背对着你" })[cat.act] || "";
+  h.mood = () => cat.act === "walk" && cat.then === "sleep" ? "sleepy" : ({ watch: "curious", stalk: "curious", crouch: "amazed", leap: "surprised", hold: "happy", miss: "puzzled", spent: "exhausted", sulk: "annoyed", eat: "content", cuddle: "comfy" })[cat.act];
+  h.text = () => ({ walk: cat.then === "gone" ? "它要回板子里了" : "它在屋里溜达", sit: "它坐着看你", gaze: "它在看窗外", scratch: "它在磨爪子", eat: "它在吃东西", groom: "它在舔爪子", loaf: "它趴着发呆", cuddle: "它靠着大玩偶，很舒服", sleep: "它在窝里睡觉", watch: "它盯着羽毛", stalk: "它悄悄靠近", crouch: "它要扑了", leap: "它扑过去了", hold: "抓到了，它不肯松口", miss: "没扑到", spent: "它玩累了，趴着歇一会儿", sulk: "老是扑不到，它不玩了，背对着你" })[cat.act] || "";
   /* 眼睛看哪里，-1..1 */
   h.gaze = (mx, my) => { const p = head(), x = h.wand ? f.x : mx, y = h.wand ? f.y : my; return [lim((x - p[0]) / 220, -1, 1), lim((y - p[1]) / 180, -1, 1)]; };
   h.hit = (x, y) => h.out && cat.act !== "gone" && Math.abs(x - cat.x) < 105 && y > cat.y - cat.z - 185 && y < cat.y + 15;
@@ -165,19 +166,31 @@ const paths = {}, pathOf = d => paths[d] = paths[d] || new Path2D(d);
 function catSprite(cat, v, t) {
   const look = v.look, solid = v.pat === 5, fur = rgbOf(look[0]), cap = rgbOf(look[1]), bel = rgbOf(look[2]), cl = rgbOf(look[4]);
   const far = toward(fur, solid ? [255, 255, 255] : [0, 0, 0], solid ? .07 : .18), a = cat.act, d = cat.dir;
-  const out = new Uint8ClampedArray(CS * CS * 4), ink = small("ink").cx;
+  const out = new Uint8ClampedArray(CS * CS * 4), tone = new Int8Array(CS * CS), ink = small("ink").cx;
   const set = (x, y, c) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= CS || y >= CS) return; const i = (y * CS + x) * 4; out[i] = c[0]; out[i + 1] = c[1]; out[i + 2] = c[2]; out[i + 3] = 255; };
   const rot = a === "leap" ? cat.rot : 0;
   const layer = (c, f, only) => { /* only: 只染已有的像素（花纹） */
     ink.setTransform(1, 0, 0, 1, 0, 0); ink.clearRect(0, 0, CS, CS); ink.setTransform(U * d, 0, 0, U, OX, OY); ink.rotate(rot);
     ink.fillStyle = ink.strokeStyle = "#000"; ink.lineCap = ink.lineJoin = "round"; f(ink);
     const m = ink.getImageData(0, 0, CS, CS).data;
-    for (let i = 0; i < CS * CS; i++) if (m[i * 4 + 3] > 125 && (!only || out[i * 4 + 3])) { out[i * 4] = c[0]; out[i * 4 + 1] = c[1]; out[i * 4 + 2] = c[2]; out[i * 4 + 3] = 255; }
+    const on = (x, y) => x >= 0 && y >= 0 && x < CS && y < CS && m[(y * CS + x) * 4 + 3] > 125;
+    for (let y = 0, i = 0; y < CS; y++) for (let x = 0; x < CS; x++, i++) {
+      if (!on(x, y)) { /* 新的一层在后面那层上投下一圈阴影，部位就分开了 */
+        if (!only && out[i * 4 + 3] && (on(x - 1, y) || on(x, y - 1) || on(x - 1, y - 1) || on(x, y - 2))) tone[i] = -3;
+        continue;
+      }
+      if (only && !out[i * 4 + 3]) continue;
+      out[i * 4] = c[0]; out[i * 4 + 1] = c[1]; out[i * 4 + 2] = c[2]; out[i * 4 + 3] = 255;
+      if (!only) tone[i] = !on(x, y - 1) || !on(x - 1, y) ? 3 : !on(x - 1, y - 2) || !on(x - 2, y - 1) ? 2 : !on(x - 2, y - 4) || !on(x - 3, y - 3) ? 1 : !on(x + 1, y) || !on(x, y + 1) ? -3 : !on(x + 2, y + 1) || !on(x + 1, y + 2) ? -2 : !on(x + 3, y + 3) || !on(x + 1, y + 4) ? -1 : 0;
+    }
   };
   const fill = (p, x = 0, y = 0, sx = 1, sy = 1) => g => { g.save(); g.translate(x, y); g.scale(sx, sy); g.fill(pathOf(p)); g.restore(); };
   const curve = (w0, w1, p, u0 = 0) => g => { for (let i = Math.round(u0 * 22); i <= 22; i++) { const u = i / 22, q = 1 - u, k = [q * q * q, 3 * q * q * u, 3 * q * u * u, u * u * u]; g.beginPath(); g.arc(k[0] * p[0] + k[1] * p[2] + k[2] * p[4] + k[3] * p[6], k[0] * p[1] + k[1] * p[3] + k[2] * p[5] + k[3] * p[7], w0 + (w1 - w0) * u, 0, 7); g.fill(); } };
   const tail = p => { layer(solid ? fur : cap, curve(8, 6.5, p)); if (solid) layer(cap, curve(8, 6.5, p, .8)); };
-  const leg = (c, x, y, x2, y2) => { layer(c, g => { g.lineWidth = 19; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x - 3, (y + y2) / 2, x2, y2 - 8); g.stroke(); g.lineWidth = 14; g.beginPath(); g.moveTo(x2, y2 - 6); g.lineTo(x2 + 7, y2 - 6); g.stroke(); }); };
+  const paw = c => solid ? toward(c, [150, 140, 175], .3) : bel; /* 爪子浅一点 */
+  const leg = (c, x, y, x2, y2) => { layer(c, g => { g.lineWidth = 19; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x - 3, (y + y2) / 2, x2, y2 - 8); g.stroke(); g.lineWidth = 14; g.beginPath(); g.moveTo(x2, y2 - 6); g.lineTo(x2 + 7, y2 - 6); g.stroke(); });
+    layer(paw(c), g => { g.lineWidth = 15; g.beginPath(); g.moveTo(x2 + 1, y2 - 6); g.lineTo(x2 + 8, y2 - 6); g.stroke(); }, true); };
+  const oval = (c, x, y, w, b) => layer(c, g => { g.beginPath(); g.ellipse(x, y, w, b, 0, 0, 7); g.fill(); });
   const sw = Math.sin(t * (a === "crouch" || a === "watch" ? 7 : 2)) * 12;
   let H = [0, 0], back = false;
   const body = (p, ...x) => { layer(fur, fill(p, ...x)); if (v.pat === 1) layer(cap, g => { g.lineWidth = 9; for (let i = -1; i < 2; i++) { g.beginPath(); g.moveTo(i * 24 - 12, -90); g.lineTo(i * 24 - 16, -60); g.stroke(); } }, true); if (v.pat === 2) layer(cap, g => { g.beginPath(); g.ellipse(-34, -62, 28, 24, 0, 0, 7); g.fill(); }, true); };
@@ -185,18 +198,21 @@ function catSprite(cat, v, t) {
     const low = a === "crouch" ? 20 : a === "stalk" ? 10 : 0, wig = a === "crouch" ? Math.sin(cat.t * 24) * 5 : 0, k = a === "walk" || a === "stalk" ? Math.sin(cat.step * 1.25) * 17 : 0, br = Math.sin(t * 2.4) * 1.5;
     tail([-54 + wig, -62 + low * .4, -84, -60, -88 + sw * .3, -104 + sw * .4, -74 + sw, -124]);
     if (a === "leap") { leg(far, -40, -44, -84, -8); leg(far, 44, -48, 96, -60); body(TORSO); leg(fur, -46, -42, -76, 4); leg(fur, 36, -44, 104, -40); }
-    else { leg(far, -28 + wig, -44 + low, -28 - k, 0); leg(far, 44, -44 + low, 44 + k, 0); body(TORSO, wig, low + br); leg(fur, -46 + wig, -44 + low, -46 + k, 0); leg(fur, 28, -44 + low, 28 - k, 0); }
+    else { leg(far, -28 + wig, -44 + low, -28 - k, 0); leg(far, 44, -44 + low, 44 + k, 0); body(TORSO, wig, low + br); oval(fur, -42 + wig, -46 + low * .8, 19, 21); leg(fur, -46 + wig, -44 + low, -46 + k, 0); leg(fur, 28, -44 + low, 28 - k, 0); }
     H = a === "eat" ? [74, -46 + Math.sin(t * 9) * 4] : [66, -92 + low * 1.5 + br];
-  } else if (a === "loaf" || a === "spent" || a === "sleep") {
+  } else if (a === "loaf" || a === "cuddle" || a === "spent" || a === "sleep") {
     const flat = a === "spent", br = Math.sin(t * (flat ? 7 : 1.8)) * .03;
     if (a !== "sleep") tail([-62, -12, -88, -4, -104, -8, -112, -20 + sw * .5]);
     if (flat) leg(far, 44, -14, 100, 0);
-    body(LOAFP, 0, 0, 1, (flat ? .78 : 1) + br); if (flat) leg(fur, 34, -12, 86, 2);
+    body(LOAFP, 0, 0, 1, (flat ? .78 : 1) + br); oval(fur, -42, -22, 23, flat ? 17 : 21);
+    if (flat) leg(fur, 34, -12, 86, 2); else if (a !== "sleep") for (const x of [62, 40]) oval(paw(fur), x, -5, 13, 8);
     H = a === "sleep" ? [40, -46] : flat ? [52, -48] : [46, -72 + br * 40];
   } else {
     back = a === "sulk" || a === "gaze";
     tail(a === "gaze" ? [-30, -10, -78, 4, -90, -30, -76 + sw, -52] : [-46, -13, -82, 0, -108, -22, -90 + sw * .7, -62]);
     body(SITP); if (!solid && !back) layer(bel, g => { g.beginPath(); g.ellipse(2, -46, 15, 34, 0, 0, 7); g.fill(); }, true);
+    if (back) oval(fur, -36, -24, 22, 25);
+    else { oval(fur, -37, -23, 21, 24); if (a !== "scratch") { leg(far, 12, -62, 12, 1); leg(fur, -9, -62, -10, 1); } else oval(paw(fur), 4, -5, 13, 8); }
     H = [0, -150 + (a === "groom" ? 6 + Math.sin(t * 6) * 3 : Math.sin(t * 2) * 1.2)];
     if (a === "scratch") { const k = Math.sin(t * 13) * 16; leg(far, 16, -84, 66, -118 - k); leg(fur, 12, -78, 66, -112 + k); }
   }
@@ -207,11 +223,12 @@ function catSprite(cat, v, t) {
   if (a === "groom") { const k = Math.sin(t * 6) * 6; leg(far, 20, -80, 26, -104 + k); }
   if (a === "sleep") layer(solid ? toward(fur, [255, 255, 255], .12) : cap, curve(8, 7, [-64, -16, -60, 6, 0, 4, 44, -3]));
   if (a === "sleep" && solid) layer(cap, curve(8, 7, [-64, -16, -60, 6, 0, 4, 44, -3], .82));
-  /* 亮边和暗边 */
-  const src = out.slice(), on = (x, y) => x >= 0 && y >= 0 && x < CS && y < CS && src[(y * CS + x) * 4 + 3];
-  for (let y = 0; y < CS; y++) for (let x = 0; x < CS; x++) {
-    const i = (y * CS + x) * 4; if (!src[i + 3]) continue; const c = [src[i], src[i + 1], src[i + 2]];
-    if (!on(x, y - 1) || !on(x - 1, y)) set(x, y, toward(c, [255, 250, 255], .17)); else if (!on(x, y - 2)) set(x, y, toward(c, [255, 250, 255], .07)); else if (!on(x + 1, y) || !on(x, y + 1)) set(x, y, toward(c, [10, 4, 20], .32));
+  /* 按明暗上色：深色毛主要靠亮部显出体积，浅色毛主要靠暗部 */
+  const dark = fur[0] + fur[1] + fur[2] < 240;
+  for (let i = 0; i < CS * CS; i++) if (out[i * 4 + 3] && tone[i]) {
+    const n = tone[i], c = [out[i * 4], out[i * 4 + 1], out[i * 4 + 2]], q = dark && c[0] + c[1] + c[2] < 330;
+    const z = n > 0 ? toward(c, q ? [156, 146, 196] : [255, 252, 235], q ? [0, .1, .2, .36][n] : [0, .1, .2, .34][n]) : toward(c, q ? [4, 3, 8] : [96, 34, 44], q ? [0, .25, .45, .72][-n] : [0, .1, .2, .36][-n]);
+    out[i * 4] = z[0]; out[i * 4 + 1] = z[1]; out[i * 4 + 2] = z[2];
   }
   /* 五官：直接按像素画，不镜像 */
   const cs = Math.cos(rot), sn = Math.sin(rot), at = (x, y) => [Math.round(OX + d * U * (cs * x - sn * y)), Math.round(OY + U * (sn * x + cs * y))];
@@ -238,7 +255,8 @@ function catSprite(cat, v, t) {
     });
     if (solid) [[0, -6], [0, -5], [-1, -4], [0, -4], [1, -4], [-1, -3], [0, -3], [1, -3], [0, -2]].forEach(([x, y]) => set(hx + x, hy + y - 1, cap));
     const nose = rgbOf(look[3]); set(hx, hy + 7, nose); set(hx + 1, hy + 7, nose);
-    if (["happy", "love", "proud", "surprised", "shocked", "workout"].includes(v.mood)) { [[-1, 9], [0, 9], [1, 9], [2, 9], [0, 10], [1, 10]].forEach(([x, y]) => set(hx + x, hy + y, [196, 74, 74])); } else [[-2, 8], [-1, 9], [0, 9], [1, 9], [2, 9], [3, 8]].forEach(([x, y]) => set(hx + x, hy + y, line));
+    if (["happy", "love", "proud", "surprised", "shocked", "workout"].includes(v.mood)) { set(hx, hy + 9, [196, 74, 74]); set(hx + 1, hy + 9, [196, 74, 74]); }
+    else [0, 1].forEach(x => set(hx + x, hy + 9, toward(line, fur, .2))); /* 嘴只有两个像素 */
     if (["happy", "love", "proud", "shy", "comfy", "content", "amazed"].includes(v.mood)) for (const s of [-1, 1]) for (let i = 0; i < 3; i++) set(hx + s * 10 + i - 1, hy + 9, rgbOf(look[6]));
   }
   /* 配饰 */
@@ -257,7 +275,7 @@ function drawHouse(g, h, v) {
   const line = (x0, y0, x1, y1, w, c) => { const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))); for (let i = 0; i <= n; i++) R(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, w, w, c); };
   const shade = (x, y, w) => { g.fillStyle = "rgba(40,16,24,.3)"; for (let j = -3; j <= 3; j++) { const q = Math.round(w * Math.sqrt(1 - j * j / 12)); g.fillRect(x - q, y + j, q * 2, 1); } };
   if (room && room.complete) g.drawImage(room, 0, 0); else R(0, 0, PW, PH, "#b9793f");
-  v.gifts.forEach((n, i) => n && sprite(GIFTPX[i], 209 + i % 6 * 8, (i < 6 ? 30 : 48) - GIFTPX[i].length));
+  v.gifts.forEach((n, i) => n && sprite(GIFTPX[i], [57, 66, 75, 87, 96, 105][i % 6], (i < 6 ? 64 : 78) - GIFTPX[i].length));
   if (v.away) { shade(163, 156, 17); R(148, 138, 30, 18, "#c9b68e"); R(147, 137, 30, 18, "#fff6dc"); R(151, 141, 16, 1, "#6b3f24"); R(151, 144, 21, 1, "#6b3f24"); R(151, 147, 9, 1, "#6b3f24"); R(167, 149, 4, 3, "#c2524a"); [166, 168, 170, 172].forEach((x, i) => R(x, i % 3 ? 146 : 147, 1, 2, "#c2524a")); }
   if (h.out && cat.act !== "gone") {
     const t = Math.floor(h.clock * 12) / 12, s = catSprite(cat, v, t), c = small("cat"), X = px(cat.x), Y = px(cat.y - cat.z), bed = cat.act === "sleep";
