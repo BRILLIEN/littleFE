@@ -1,7 +1,7 @@
 /* 猫的小屋。makeHouse() 只管规则和运动，不碰画面，可在 node 里测试；drawHouse() 只管画。
    逗猫棒的输入只有一个点 house.aim(x, y)：现在来自鼠标，以后换成板子的姿态。 */
 const HW = 960, HH = 540, PLANE = 455, ROPE = 120;
-const SPOT = { bed: [165, 480], window: [480, 378], post: [770, 408], rug: [500, 480], bowl: [330, 392], door: [-90, 440] };
+const SPOT = { bed: [150, 437], window: [483, 300], post: [800, 296], rug: [490, 455], bowl: [352, 322], door: [-90, 430] };
 
 function makeHouse(rand = Math.random) {
   const cat = { x: SPOT.door[0], y: 440, z: 0, dir: 1, act: "gone", t: 0, len: 1, step: 0, goal: null, then: "sit", stam: 1, rot: 0 };
@@ -30,7 +30,7 @@ function makeHouse(rand = Math.random) {
     else if (k < .45) go(SPOT.bowl, "eat", r(3, 5));
     else if (k < .65) act("groom", r(3, 5));
     else if (k < .8) act("loaf", r(5, 10));
-    else go([r(230, 850), r(410, 495)], "sit", r(3, 7));
+    else go([r(230, 850), r(330, 500)], "sit", r(3, 7));
   }
   function moveTo(x, y, v, dt) {
     const dx = x - cat.x, dy = y - cat.y, d = Math.hypot(dx, dy);
@@ -118,6 +118,7 @@ function makeHouse(rand = Math.random) {
         if (env.asleep && cat.then !== "gone" && cat.then !== "sleep") go(SPOT.bed, "sleep", 9);
         if (moveTo(cat.goal[0], cat.goal[1], env.fast ? 2000 : cat.then === "gone" ? 230 : 115, dt)) {
           if (cat.then === "gone") { h.out = false; h.events.push("left"); }
+          if (cat.then === "scratch") cat.dir = 1; else if (cat.then === "eat") cat.dir = -1;
           act(cat.then, cat.thenLen);
         }
         return;
@@ -128,7 +129,7 @@ function makeHouse(rand = Math.random) {
     if (h.wand) play(dt);
     else { cat.stam = Math.min(1, cat.stam + dt * .03); if (cat.t > cat.len) idle(); }
   };
-  h.mood = () => ({ watch: "curious", stalk: "curious", crouch: "amazed", leap: "surprised", hold: "happy", miss: "puzzled", spent: "exhausted", sulk: "annoyed", eat: "content" })[cat.act];
+  h.mood = () => cat.act === "walk" && cat.then === "sleep" ? "sleepy" : ({ watch: "curious", stalk: "curious", crouch: "amazed", leap: "surprised", hold: "happy", miss: "puzzled", spent: "exhausted", sulk: "annoyed", eat: "content" })[cat.act];
   h.text = () => ({ walk: cat.then === "gone" ? "它要回板子里了" : "它在屋里溜达", sit: "它坐着看你", gaze: "它在看窗外", scratch: "它在磨爪子", eat: "它在吃东西", groom: "它在舔爪子", loaf: "它趴着发呆", sleep: "它在窝里睡觉", watch: "它盯着羽毛", stalk: "它悄悄靠近", crouch: "它要扑了", leap: "它扑过去了", hold: "抓到了，它不肯松口", miss: "没扑到", spent: "它玩累了，趴着歇一会儿", sulk: "老是扑不到，它不玩了，背对着你" })[cat.act] || "";
   /* 眼睛看哪里，-1..1 */
   h.gaze = (mx, my) => { const p = head(), x = h.wand ? f.x : mx, y = h.wand ? f.y : my; return [lim((x - p[0]) / 220, -1, 1), lim((y - p[1]) / 180, -1, 1)]; };
@@ -136,96 +137,141 @@ function makeHouse(rand = Math.random) {
   return h;
 }
 
-/* ---------- 画面 ---------- */
-function drawHouse(g, h, v) { /* v: {look, face, hour, gifts:[数量], pat, away} */
-  const { cat, f, tip } = h, T = Math.PI * 2, col = i => "#" + v.look[i].toString(16).padStart(6, "0");
-  const fur = col(0), cap = col(1), belly = col(2), pink = col(6), night = v.hour < 6 || v.hour >= 19, dusk = v.hour >= 17 && !night;
-  const E = (x, y, a, b, c, rot = 0) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b, rot, 0, T); g.fill(); };
-  const R = (x, y, w, b, c, rad = 0) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, b, rad); g.fill(); };
-  const P = (c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.closePath(); g.fill(); };
-  const L = (c, w, p) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = g.lineJoin = "round"; g.beginPath(); g.moveTo(p[0], p[1]); if (p.length === 8) g.bezierCurveTo(...p.slice(2)); else for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); };
-  /* 房间 */
-  R(0, 0, HW, 350, night ? "#4b5670" : "#a9cfc3"); R(0, 338, HW, 12, night ? "#e0d5c0" : "#fff6e2"); R(0, 350, HW, HH - 350, night ? "#8a6550" : "#d99e6a");
-  g.globalAlpha = .18; for (let i = 0; i < 4; i++) R(0, 388 + i * 42, HW, 3, "#5b321a"); g.globalAlpha = 1;
-  R(380, 60, 200, 210, night ? "#e0d5c0" : "#fff6e2", 8); R(394, 74, 172, 182, night ? "#1f2a4d" : dusk ? "#f7a96b" : "#7cc6ee", 4);
-  if (night) { E(525, 115, 20, 20, "#ffe9a3"); [[420, 110], [450, 160], [500, 190], [425, 215]].forEach(s => E(s[0], s[1], 3, 3, "#fff")); }
-  else { E(530, 115, 22, 22, "#ffe27a"); E(440, 180, 30, 12, "#fff"); E(462, 170, 22, 14, "#fff"); }
-  R(475, 74, 10, 182, night ? "#e0d5c0" : "#fff6e2"); R(368, 266, 224, 14, night ? "#cbbd9f" : "#f0dfb8", 4);
-  R(40, 170, 270, 12, "#9a5f38", 3); R(40, 96, 270, 12, "#9a5f38", 3);
-  v.gifts.forEach((n, i) => n && gift(i, 62 + i % 6 * 45, i < 6 ? 96 : 170));
-  E(500, 482, 190, 40, night ? "#7f4d56" : "#e98074"); E(500, 482, 150, 29, night ? "#a5646a" : "#f7b2a0");
-  R(812, 130, 26, 270, "#d8b98a", 6); for (let i = 0; i < 9; i++) R(812, 150 + i * 27, 26, 5, "#b8925f"); R(755, 392, 140, 20, "#7a4a2c", 8); R(770, 118, 110, 18, "#e98074", 9);
-  E(330, 402, 34, 10, "#b8433a"); R(299, 390, 62, 13, "#d9564a", 6); E(330, 390, 31, 8, "#8a5a35");
-  const inBed = cat.act === "sleep" && h.out;
-  E(165, 478, 112, 34, "#4f6d8f"); E(165, 470, 92, 24, "#dfe8ee");
-  function gift(i, x, y) {
-    g.save(); g.translate(x, y - 14);
-    [() => { E(0, 0, 13, 7, "#c8702c", -.7); L("#7a3f16", 2, [-9, 9, 9, -8]); }, () => { E(0, 5, 13, 9, "#8d959c"); }, () => { E(0, 0, 6, 16, "#6fa8dc", .5); L("#fff", 2, [-7, 12, 6, -10]); },
-     () => { E(0, 2, 12, 12, "#e2566f"); L("#ffb3c0", 2, [-9, -3, 9, 5]); L("#ffb3c0", 2, [-8, 6, 7, -6]); }, () => { E(0, 1, 9, 13, "#8a5a35"); L("#c89a6a", 2, [-6, -3, 6, -3]); L("#c89a6a", 2, [-7, 4, 7, 4]); },
-     () => { P("#ffc9a8", [-14, -4], [0, -13], [14, -4], [4, 13], [-4, 13]); L("#d98a62", 2, [0, -9, 0, 9]); }, () => { E(-3, 2, 12, 6, "#7fb2c9"); P("#7fb2c9", [7, 2], [16, -5], [16, 9]); E(-9, 0, 2, 2, "#223"); },
-     () => { [[-6, -6], [6, -6], [-6, 5], [6, 5]].forEach(p => E(p[0], p[1], 7, 7, "#4fa35a")); L("#33733d", 3, [0, 2, 3, 14]); }, () => { E(0, 2, 11, 11, "#69c8c0"); E(-4, -2, 3, 3, "#fff"); },
-     () => star("#ffd34d"), () => { E(0, 1, 12, 12, "#f2b92e"); L("#8f6312", 2, [-9, 2, 9, 2]); E(0, 8, 2, 2, "#8f6312"); }, () => { E(0, 0, 13, 13, "#cfc4f2"); E(5, -3, 10, 10, "#f3efff"); }][i]();
-    g.restore();
-  }
-  function star(c) { P(c, ...Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 6 : 14, a = i * Math.PI / 5; return [Math.sin(a) * r, -Math.cos(a) * r]; })); }
+/* ---------- 画面：320×180 像素画，整体放大 ---------- */
+const PW = 320, PH = 180, CS = 104, OX = 52, OY = 94, U = .235; /* 猫的精灵大小、脚底位置、曲线单位到像素 */
+const HEADP = "M-54,-8C-62,-32-64,-58-54,-76C-50,-83-43,-81-39,-75C-30,-64-22,-52-16,-42C-6,-46 8,-46 18,-43C24,-55 34,-68 44,-79C49,-85 56,-83 58,-76C63,-54 62,-30 56,-10C63,4 64,20 56,32C46,46 24,50 2,50C-24,50-50,42-59,26C-63,14-60,2-54,-8Z";
+const TORSO = "M40,-84C20,-84-10,-84-30,-77C-52,-71-63,-58-62,-42C-61,-27-40,-27-20,-27C0,-24 20,-24 36,-28C56,-34 66,-50 62,-66C58,-79 50,-84 40,-84Z";
+const SITP = "M26,-110C22,-72 20,-46 21,-26C22,-16 25,-6 20,-1C16,5 5,5 0,-1C-4,4-12,4-16,-1C-28,2-46,2-54,-6C-63,-15-63,-32-58,-50C-53,-70-43,-90-35,-110Z";
+const LOAFP = "M-70,-6C-83,-30-67,-62-34,-66C0,-71 40,-66 58,-44C73,-26 70,-4 56,0C20,6-50,6-70,-6Z";
+const rgbOf = v => [v >> 16 & 255, v >> 8 & 255, v & 255];
+const toward = (c, t, k) => c.map((v, i) => Math.round(v + (t[i] - v) * k));
+/* 每种心情用哪种眼睛：[画法, 瞳孔大小, 上眼皮盖几行, 倾斜, 头顶符号] */
+const EYES = { neutral: ["o", .68], happy: ["^"], sad: ["o", .74, 2, -1], angry: ["o", .4, 2, 1, "#"], surprised: ["o", .42, 0, 0, "!"], sleepy: ["o", .7, 5], asleep: ["u", 0, 0, 0, "z"], skeptical: ["o", .6, 3], curious: ["o", .82, 0, 0, "?"], love: ["h"], dizzy: ["@"], ouch: [">"], catnip: ["*", .86], pinkeye: ["w"], nauseous: ["@"], sick: ["o", .7, 4, -1], tired: ["o", .7, 4, -1], exhausted: ["-"], annoyed: ["o", .5, 4], furious: ["o", .34, 3, 1, "#"], rage: ["o", .24, 3, 1, "#"], swearing: [">", 0, 0, 0, "#"], indignant: ["o", .55, 2, 1], belligerent: ["o", .45, 3, 1], hurt: ["o", .84, 1, -1], disgusted: ["o", .5, 5], suspicious: ["o", .5, 5], cynical: ["o", .5, 4], afraid: ["o", .3], nervous: ["o", .4], despondent: ["."], lonely: ["o", .84, 1, -1], gloomy: ["o", .65, 5], dull: ["."], shy: ["o", .84, 1, -1], smug: ["o", .68, 4], bored: ["o", .6, 4], shocked: ["o", .2, 0, 0, "!"], dismayed: ["."], puzzled: ["o", .62, 0, 0, "?"], amazed: ["*", .86], cheeky: ["w"], content: ["^"], comfy: ["-"], yes: ["o", .76], no: ["-"], workout: ["*", .84], urge: ["o", .5, 3, 1, "!"], proud: ["^"] };
+const GLYPH = {
+  "^": ["..ccc..", ".c...c.", "c.....c"], u: ["c.....c", ".c...c.", "..ccc.."], "-": ["ccccccc"], ".": [".cc.", "cccc", "cccc", ".cc."],
+  h: ["hh.hh", "hhhhh", "hhhhh", ".hhh.", "..h.."], "@": [".cccc..", "c....c.", "c.cc..c", "c.c.c.c", "c.....c", ".ccccc."],
+  "!": ["mm", "mm", "mm", "..", "mm"], "?": [".mmm.", "m...m", "...m.", "..m..", ".....", "..m.."], "#": ["hh.hh", "h...h", ".....", "h...h", "hh.hh"], z: ["mmmm", "..m.", ".m..", "mmmm"]
+};
+const GIFTPX = [
+  ["......o", "...ooO.", "..oOoo.", ".oOoo..", ".Ooo...", "O......"], [".......", "..aaa..", ".abbba.", "abbbbba", "aaaaaaa"], [".....bb", "...bBb.", "..bBbb.", ".bBbb..", ".Bb....", "w......"], [".......", "..rrr..", ".rRrRr.", ".RrRrr.", ".rrRrR.", "..rrr.."],
+  ["...n...", "..nNn..", ".nNnNn.", ".NnNnN.", ".nNnNn.", "..nnn.."], ["...p...", ".pPpPp.", "pPpPpPp", "pPpPpPp", ".ppppp.", "..ppp.."], [".......", "..bbb.b", ".bBBbbb", "kbBbbbb", ".bbb..b"], [".gg.gg.", ".ggGgg.", "...G...", ".ggGgg.", ".gg.gg.", "....G.."],
+  [".......", "..ttt..", ".tw.tt.", ".ttttt.", ".ttttT.", "..tTT.."], ["...y...", "...y...", ".yyYyy.", "..yYy..", ".yy.yy.", ".y...y."], ["...y...", "..yYy..", ".yYyyy.", ".yYyyy.", "yyyyyyy", "...n..."], ["..www..", ".wwvww.", ".wvvww.", ".wwwvw.", ".wwwww.", "..www.."]];
+const INK = { o: "#c8702c", O: "#e9a04c", a: "#6f7680", b: "#6fa0cc", B: "#c4e2f2", r: "#c2524a", R: "#f0a09a", n: "#7b4a2b", N: "#b57e4b", p: "#d98a72", P: "#ffd2b4", k: "#26232e", g: "#4f8f4d", G: "#8cc063", t: "#4fb0a8", T: "#2f807c", w: "#ffffff", v: "#c0b4e6", y: "#e0a02c", Y: "#fff0a0", h: "#ee4a62", m: "#fff6dc" };
 
-  if (v.away) { g.save(); g.translate(500, 470); g.rotate(-.08); R(-50, -32, 100, 60, "#fffaec", 3); L("#3b2214", 4, [-34, -16, 20, -16]); L("#3b2214", 4, [-34, -4, 30, -4]); E(26, 14, 8, 6, col(3)); [[14, 5], [22, 1], [30, 1], [38, 5]].forEach(p => E(p[0], p[1], 3, 4, col(3))); g.restore(); }
-  if (h.out && cat.act !== "gone") drawCat();
-  if (inBed) { g.fillStyle = "#3f5a79"; g.beginPath(); g.ellipse(165, 478, 112, 34, 0, .12, Math.PI - .12); g.ellipse(165, 468, 100, 26, 0, Math.PI - .12, .12, true); g.fill(); }
-  if (h.wand) {
-    L("#6d4527", 7, [tip.x * .7 + HW * .3 + 40, -30, tip.x, tip.y]);
-    const sag = Math.max(0, ROPE - Math.hypot(f.x - tip.x, f.y - tip.y)) * .6;
-    L("#fff", 2.5, [tip.x, tip.y, tip.x, tip.y + 30 + sag, f.x, f.y - 20 + sag * .5, f.x, f.y]);
-    const a = Math.max(-1, Math.min(1, f.vx / 900));
-    g.save(); g.translate(f.x, f.y); g.rotate(a); E(-8, 14, 8, 22, "#e2566f", .4); E(8, 14, 8, 22, "#ffd34d", -.4); E(0, 17, 8, 25, "#4aa3df"); E(0, 0, 7, 7, "#fff"); g.restore();
-  }
+const small = (() => { const m = {}; return k => { if (!m[k]) { m[k] = document.createElement("canvas"); m[k].width = m[k].height = CS; m[k].cx = m[k].getContext("2d", { willReadFrequently: true }); } return m[k]; }; })();
+const paths = {}, pathOf = d => paths[d] = paths[d] || new Path2D(d);
 
-  /* 比例：大头、大耳朵、小身子、短腿、长尾巴；纯色块，不描边 */
-  function drawCat() {
-    const s = .9 + (cat.y - 380) / 120 * .18, a = cat.act, t = h.clock, tail = Math.sin(t * (a === "crouch" || a === "watch" ? 7 : 2)) * 12;
-    const solid = v.pat === 5, back2 = solid ? "#3a3745" : cap, soft = solid ? "#3a3745" : belly;
-    g.globalAlpha = .2; if (!inBed) E(cat.x, cat.y + 2, 54 * s * (1 - cat.z / 500), 9 * s, "#2a1408"); g.globalAlpha = 1;
-    g.save(); g.translate(cat.x, cat.y - cat.z); g.scale(cat.dir * s, s);
-    const leg = (x, y, x2, y2, c = fur) => { L(c, 15, [x, y, x2, y2]); E(x2 + 3, y2 + 2, 9.5, 6, solid ? c : belly); };
-    /* 尾巴：一条曲线，末端一截是另一种颜色 */
-    const tl = (...p) => { L(solid ? fur : cap, 13, p); const q = u => [0, 1].map(i => (1 - u) ** 3 * p[i] + 3 * u * (1 - u) ** 2 * p[i + 2] + 3 * u * u * (1 - u) * p[i + 4] + u ** 3 * p[i + 6]); L(solid ? cap : belly, 13, [...q(.8), ...q(.9), ...q(1)]); };
-    const marks = (x, y, w) => { if (v.pat === 1) for (let i = -1; i < 2; i++) L(cap, 6, [x + i * w, y, x + i * w + 2, y + 14]); else if (v.pat === 2) { E(x - w, y + 10, 16, 10, cap); E(x + w, y + 8, 11, 8, "#3a3336"); } };
-    if (["walk", "stalk", "crouch", "leap", "miss", "hold", "watch", "eat"].includes(a)) {
-      const low = a === "crouch" ? 9 : a === "stalk" ? 5 : 0, wig = a === "crouch" ? Math.sin(cat.t * 24) * 3 : 0, k = a === "walk" || a === "stalk" ? Math.sin(cat.step * 1.3) * 9 : 0, up = a === "leap";
-      if (up) g.rotate(cat.rot);
-      tl(-42, -38 + low * .5, -78, -34, -82 + tail * .3, -78 + tail, -62 + tail, -100);
-      if (up) { leg(-32, -26, -58, -8, back2); leg(26, -30, 56, -42, back2); } else { leg(-24 + wig, -24 + low, -24 - k, -6, back2); leg(26, -24 + low, 26 - k, -6, back2); }
-      E(-8 + wig * .5, -34 + low, 45, a === "crouch" ? 22 : 25, fur); marks(-18, -58 + low, 15); if (!solid) E(0, -22 + low, 32, 10, belly);
-      if (up) { leg(-26, -22, -52, 2); leg(30, -26, 64, -28); } else { leg(-34 + wig, -24 + low, -34 + k, -4); leg(17, -24 + low, 17 + k, -4); }
-      head(34, -76 + low * 1.6 + (a === "eat" ? 22 + Math.sin(t * 9) * 3 : 0), 54);
-    } else if (a === "spent" || a === "loaf") {
-      const flat = a === "spent", br = Math.sin(t * (flat ? 8 : 2)) * 1.5;
-      tl(-42, -12, -72, -6, -88, -8 + tail * .2, -98, -16);
-      E(-10, -20 - br / 2, 50, (flat ? 17 : 23) + br, fur); marks(-24, -40, 14);
-      if (flat) { leg(-34, -8, -60, -4); leg(28, -8, 84, -3); } else E(34, -5, 15, 6, soft);
-      head(32, flat ? -46 : -60, 54);
-    } else if (a === "sleep") {
-      const br = Math.sin(t * 1.6) * 1.5; E(-14, -28 - br / 2, 54, 26 + br, fur); marks(-30, -52, 14); head(24, -46, 54); tl(-60, -22, -62, 2, -10, 6, 32, -2);
-    } else { /* 坐着；sulk 背对 */
-      const back = a === "sulk";
-      tl(back ? 6 : -18, -8, -46, 4, -76, -4 + tail * .5, -62, -34 + tail);
-      E(0, -30, 29, 32, fur); marks(0, -50, 10);
-      if (!back) { E(0, -26, 16, 21, soft); E(-11, -3, 11, 6, soft); E(11, -3, 11, 6, soft); }
-      head(0, -92, 56, back);
-      if (a === "scratch") { const k = Math.sin(t * 13) * 10; leg(16, -40, 44, -62 + k); leg(14, -36, 44, -56 - k); }
-      if (a === "groom") { const k = Math.sin(t * 6) * 4; L(back2, 14, [18, -34, 26, -44, 18, -54 + k]); }
-    }
-    g.restore();
-    function head(x, y, r, back) {
-      for (const d of [-1, 1]) { /* 耳朵：又大又宽，尖端略朝外，边是弧的 */
-        const ear = (k, c) => { const ax = x + d * r * .6, ay = y - r * .62; const q = (px, py) => [ax + (x + d * r * px - ax) * k, ay + (y + r * py - ay) * k];
-          g.fillStyle = c; g.beginPath(); g.moveTo(...q(.98, -.1)); g.quadraticCurveTo(...q(1.16, -.8), ...q(1.04, -1.62)); g.quadraticCurveTo(...q(.5, -1.36), ...q(.08, -.86)); g.closePath(); g.fill(); };
-        ear(1, solid ? fur : cap); if (!back) ear(.62, pink);
+/* 把猫画成像素精灵：每一层先用圆润的曲线描出来，再取整成像素，最后统一加亮边和暗边 */
+function catSprite(cat, v, t) {
+  const look = v.look, solid = v.pat === 5, fur = rgbOf(look[0]), cap = rgbOf(look[1]), bel = rgbOf(look[2]), cl = rgbOf(look[4]);
+  const far = toward(fur, solid ? [255, 255, 255] : [0, 0, 0], solid ? .07 : .18), a = cat.act, d = cat.dir;
+  const out = new Uint8ClampedArray(CS * CS * 4), ink = small("ink").cx;
+  const set = (x, y, c) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= CS || y >= CS) return; const i = (y * CS + x) * 4; out[i] = c[0]; out[i + 1] = c[1]; out[i + 2] = c[2]; out[i + 3] = 255; };
+  const rot = a === "leap" ? cat.rot : 0;
+  const layer = (c, f, only) => { /* only: 只染已有的像素（花纹） */
+    ink.setTransform(1, 0, 0, 1, 0, 0); ink.clearRect(0, 0, CS, CS); ink.setTransform(U * d, 0, 0, U, OX, OY); ink.rotate(rot);
+    ink.fillStyle = ink.strokeStyle = "#000"; ink.lineCap = ink.lineJoin = "round"; f(ink);
+    const m = ink.getImageData(0, 0, CS, CS).data;
+    for (let i = 0; i < CS * CS; i++) if (m[i * 4 + 3] > 125 && (!only || out[i * 4 + 3])) { out[i * 4] = c[0]; out[i * 4 + 1] = c[1]; out[i * 4 + 2] = c[2]; out[i * 4 + 3] = 255; }
+  };
+  const fill = (p, x = 0, y = 0, sx = 1, sy = 1) => g => { g.save(); g.translate(x, y); g.scale(sx, sy); g.fill(pathOf(p)); g.restore(); };
+  const curve = (w0, w1, p, u0 = 0) => g => { for (let i = Math.round(u0 * 22); i <= 22; i++) { const u = i / 22, q = 1 - u, k = [q * q * q, 3 * q * q * u, 3 * q * u * u, u * u * u]; g.beginPath(); g.arc(k[0] * p[0] + k[1] * p[2] + k[2] * p[4] + k[3] * p[6], k[0] * p[1] + k[1] * p[3] + k[2] * p[5] + k[3] * p[7], w0 + (w1 - w0) * u, 0, 7); g.fill(); } };
+  const tail = p => { layer(solid ? fur : cap, curve(8, 6.5, p)); if (solid) layer(cap, curve(8, 6.5, p, .8)); };
+  const leg = (c, x, y, x2, y2) => { layer(c, g => { g.lineWidth = 19; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x - 3, (y + y2) / 2, x2, y2 - 8); g.stroke(); g.lineWidth = 14; g.beginPath(); g.moveTo(x2, y2 - 6); g.lineTo(x2 + 7, y2 - 6); g.stroke(); }); };
+  const sw = Math.sin(t * (a === "crouch" || a === "watch" ? 7 : 2)) * 12;
+  let H = [0, 0], back = false;
+  const body = (p, ...x) => { layer(fur, fill(p, ...x)); if (v.pat === 1) layer(cap, g => { g.lineWidth = 9; for (let i = -1; i < 2; i++) { g.beginPath(); g.moveTo(i * 24 - 12, -90); g.lineTo(i * 24 - 16, -60); g.stroke(); } }, true); if (v.pat === 2) layer(cap, g => { g.beginPath(); g.ellipse(-34, -62, 28, 24, 0, 0, 7); g.fill(); }, true); };
+  if (["walk", "stalk", "crouch", "leap", "miss", "hold", "watch", "eat"].includes(a)) {
+    const low = a === "crouch" ? 20 : a === "stalk" ? 10 : 0, wig = a === "crouch" ? Math.sin(cat.t * 24) * 5 : 0, k = a === "walk" || a === "stalk" ? Math.sin(cat.step * 1.25) * 17 : 0, br = Math.sin(t * 2.4) * 1.5;
+    tail([-54 + wig, -62 + low * .4, -84, -60, -88 + sw * .3, -104 + sw * .4, -74 + sw, -124]);
+    if (a === "leap") { leg(far, -40, -44, -84, -8); leg(far, 44, -48, 96, -60); body(TORSO); leg(fur, -46, -42, -76, 4); leg(fur, 36, -44, 104, -40); }
+    else { leg(far, -28 + wig, -44 + low, -28 - k, 0); leg(far, 44, -44 + low, 44 + k, 0); body(TORSO, wig, low + br); leg(fur, -46 + wig, -44 + low, -46 + k, 0); leg(fur, 28, -44 + low, 28 - k, 0); }
+    H = a === "eat" ? [74, -46 + Math.sin(t * 9) * 4] : [66, -92 + low * 1.5 + br];
+  } else if (a === "loaf" || a === "spent" || a === "sleep") {
+    const flat = a === "spent", br = Math.sin(t * (flat ? 7 : 1.8)) * .03;
+    if (a !== "sleep") tail([-62, -12, -88, -4, -104, -8, -112, -20 + sw * .5]);
+    if (flat) leg(far, 44, -14, 100, 0);
+    body(LOAFP, 0, 0, 1, (flat ? .78 : 1) + br); if (flat) leg(fur, 34, -12, 86, 2);
+    H = a === "sleep" ? [40, -46] : flat ? [52, -48] : [46, -72 + br * 40];
+  } else {
+    back = a === "sulk" || a === "gaze";
+    tail(a === "gaze" ? [-30, -10, -78, 4, -90, -30, -76 + sw, -52] : [-46, -13, -82, 0, -108, -22, -90 + sw * .7, -62]);
+    body(SITP); if (!solid && !back) layer(bel, g => { g.beginPath(); g.ellipse(2, -46, 15, 34, 0, 0, 7); g.fill(); }, true);
+    H = [0, -150 + (a === "groom" ? 6 + Math.sin(t * 6) * 3 : Math.sin(t * 2) * 1.2)];
+    if (a === "scratch") { const k = Math.sin(t * 13) * 16; leg(far, 16, -84, 66, -118 - k); leg(fur, 12, -78, 66, -112 + k); }
+  }
+  /* 头：和身体同色时连成一整块剪影 */
+  layer(fur, fill(HEADP, ...H));
+  if (!solid) layer(cap, g => { g.translate(...H); g.beginPath(); for (const s of [-1, 1]) { g.moveTo(s * 64, -28); g.lineTo(s * 56, -90); g.lineTo(s * 12, -40); g.closePath(); } g.fill(); if (v.pat === 0) { g.beginPath(); g.moveTo(-50, -46); g.quadraticCurveTo(0, -30 + (back ? 60 : 24), 50, -46); g.fill(); } else if (v.pat === 1) { g.lineWidth = 9; for (const i of [-1, 0, 1]) { g.beginPath(); g.moveTo(i * 17, -50); g.lineTo(i * 14, -26); g.stroke(); } } else if (v.pat === 2) { g.beginPath(); g.ellipse(-44, -30, 34, 30, 0, 0, 7); g.fill(); } }, true);
+  if (!solid && !back) layer(bel, g => { g.beginPath(); g.ellipse(H[0], H[1] + 46, 28, 20, 0, 0, 7); g.fill(); }, true);
+  if (a === "groom") { const k = Math.sin(t * 6) * 6; leg(far, 20, -80, 26, -104 + k); }
+  if (a === "sleep") layer(solid ? toward(fur, [255, 255, 255], .12) : cap, curve(8, 7, [-64, -16, -60, 6, 0, 4, 44, -3]));
+  if (a === "sleep" && solid) layer(cap, curve(8, 7, [-64, -16, -60, 6, 0, 4, 44, -3], .82));
+  /* 亮边和暗边 */
+  const src = out.slice(), on = (x, y) => x >= 0 && y >= 0 && x < CS && y < CS && src[(y * CS + x) * 4 + 3];
+  for (let y = 0; y < CS; y++) for (let x = 0; x < CS; x++) {
+    const i = (y * CS + x) * 4; if (!src[i + 3]) continue; const c = [src[i], src[i + 1], src[i + 2]];
+    if (!on(x, y - 1) || !on(x - 1, y)) set(x, y, toward(c, [255, 250, 255], .17)); else if (!on(x, y - 2)) set(x, y, toward(c, [255, 250, 255], .07)); else if (!on(x + 1, y) || !on(x, y + 1)) set(x, y, toward(c, [10, 4, 20], .32));
+  }
+  /* 五官：直接按像素画，不镜像 */
+  const cs = Math.cos(rot), sn = Math.sin(rot), at = (x, y) => [Math.round(OX + d * U * (cs * x - sn * y)), Math.round(OY + U * (sn * x + cs * y))];
+  const stamp = (rows, x, y, c) => rows.forEach((r, j) => [...r].forEach((k, i) => k !== "." && set(x + i, y + j, k === "c" ? c : rgbOf(parseInt(INK[k].slice(1), 16)))));
+  const line = solid || cl[0] + cl[1] + cl[2] > 400 ? [240, 228, 200] : cl, [hx, hy] = at(...H);
+  if (!back) {
+    const m = EYES[v.mood] || EYES.neutral, iris = rgbOf(look[7]), [gx, gy] = v.gaze || [0, 0], EW = 9, EH = 11;
+    [-1, 1].forEach(s => {
+      const [ex, ey] = at(H[0] + s * 26, H[1] + 10); let kind = m[0];
+      if (kind === "w") kind = s < 0 ? "o" : "^";
+      if (kind === ">") { stamp(s < 0 ? ["cc....", "..cc..", "....cc", "..cc..", "cc...."] : ["....cc", "..cc..", "cc....", "..cc..", "....cc"], ex - 3, ey - 2, line); return; }
+      if (kind !== "o" && kind !== "*" && kind !== "h") { const q = GLYPH[kind]; stamp(q, ex - (q[0].length >> 1), ey - (q.length >> 1) + 1, line); return; }
+      const pr = kind === "h" ? 0 : m[1] || .68, lid = m[2] || 0, tilt = m[3] || 0, px = Math.round(gx * (1 - pr) * 2), py = Math.round(gy * (1 - pr) * 2);
+      for (let j = 0; j < EH; j++) for (let i = 0; i < EW; i++) {
+        const x = (i + .5 - EW / 2) / (EW / 2), y = (j + .5 - EH / 2) / (EH / 2);
+        if (x * x + y * y > 1.04 || j < lid + (tilt ? Math.max(0, tilt * -s * (i - 4)) * .6 : 0)) continue;
+        let c = kind === "h" ? [255, 255, 255] : y < -.45 ? toward(iris, [20, 40, 40], .42) : y > .5 ? toward(iris, [255, 255, 220], .5) : iris;
+        const u = (i - px + .5 - EW / 2) / (EW / 2), w = (j - py + .5 - EH / 2) / (EH / 2), wide = pr < .45 && tilt ? pr * .75 : pr;
+        if (pr && (u / wide) ** 2 + (w / (tilt && pr < .45 ? .74 : Math.min(.86, pr * 1.08))) ** 2 <= 1.05) c = [18, 16, 23];
+        set(ex - 4 + i, ey - 5 + j, c);
       }
-      if (back) { E(x, y, r, r, fur); if (!solid) P(cap, [x - 26, y - 44], [x + 26, y - 44], [x, y + 8]); return; }
-      g.save(); g.beginPath(); g.arc(x, y, r, 0, T); g.clip(); g.translate(x, y); g.scale(cat.dir, 1); /* 脸不镜像 */
-      g.drawImage(v.face, -r * 1.02, -r * 1.02, r * 2.04, r * 2.04); g.restore();
-    }
+      if (kind === "h") stamp(GLYPH.h, ex - 2, ey - 2, line);
+      else { const wx = ex - 2 + px, wy = ey - 5 + Math.max(2, lid + 1) + py; set(wx, wy, [255, 255, 255]); if (pr > .45) { set(wx + 1, wy, [255, 255, 255]); set(wx, wy + 1, [255, 255, 255]); set(wx + 1, wy + 1, [255, 255, 255]); } if (kind === "*") { set(wx - 1, wy, [255, 255, 255]); set(wx, wy - 1, [255, 255, 255]); } if (pr > .6) set(ex + 2 + px, ey + 2 + py, [255, 255, 255]); }
+    });
+    if (solid) [[0, -6], [0, -5], [-1, -4], [0, -4], [1, -4], [-1, -3], [0, -3], [1, -3], [0, -2]].forEach(([x, y]) => set(hx + x, hy + y - 1, cap));
+    const nose = rgbOf(look[3]); set(hx, hy + 7, nose); set(hx + 1, hy + 7, nose);
+    if (["happy", "love", "proud", "surprised", "shocked", "workout"].includes(v.mood)) { [[-1, 9], [0, 9], [1, 9], [2, 9], [0, 10], [1, 10]].forEach(([x, y]) => set(hx + x, hy + y, [196, 74, 74])); } else [[-2, 8], [-1, 9], [0, 9], [1, 9], [2, 9], [3, 8]].forEach(([x, y]) => set(hx + x, hy + y, line));
+    if (["happy", "love", "proud", "shy", "comfy", "content", "amazed"].includes(v.mood)) for (const s of [-1, 1]) for (let i = 0; i < 3; i++) set(hx + s * 10 + i - 1, hy + 9, rgbOf(look[6]));
+  }
+  /* 配饰 */
+  const wear = look[12], q = (n, f) => wear === n && f(), dot = (x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) set(hx + x + i, hy + y + j, rgbOf(c)); };
+  q(1, () => { dot(-13, -9, 27, 4, 0xc2403a); dot(-13, -8, 27, 1, 0xffffff); }); q(2, () => { dot(-9, 11, 19, 2, 0xc2403a); dot(-1, 11, 4, 4, 0xf2c14a); dot(0, 13, 1, 1, 0x7b4a2b); });
+  q(3, () => { dot(-12, -12, 2, 6, 0xf58eac); dot(-14, -10, 6, 2, 0xf58eac); dot(-12, -10, 2, 2, 0xf2c14a); }); q(6, () => { dot(-5, -14, 11, 4, 0xf2c14a); [-5, 0, 5].forEach(x => dot(x, -16, 1, 2, 0xffe08a)); dot(0, -12, 1, 1, 0xc2403a); });
+  if (!back) { q(4, () => [-6, 6].forEach(x => { for (let i = 0; i < 44; i++) { const r = i / 7; set(hx + x + Math.round(Math.cos(r) * 6.2), hy + 2 + Math.round(Math.sin(r) * 7), [236, 190, 96]); } })); q(5, () => { dot(9, 7, 1, 5, 0xffd34d); dot(7, 8, 5, 1, 0xffd34d); dot(8, 9, 3, 2, 0xffd34d); }); }
+  return { data: out, mark: back ? 0 : (EYES[v.mood] || [])[4], hx, hy };
+}
+
+/* v: {look, mood, gaze, hour, gifts:[数量], pat, away, rooms:{day,dusk,night}} */
+function drawHouse(g, h, v) {
+  const { cat, f, tip } = h, px = n => Math.round(n / 3), when = v.hour < 6 || v.hour >= 19 ? "night" : v.hour >= 17 ? "dusk" : "day", room = v.rooms[when];
+  const R = (x, y, w, b, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, b); };
+  const sprite = (rows, x, y) => rows.forEach((r, j) => [...r].forEach((k, i) => k !== "." && R(x + i, y + j, 1, 1, INK[k])));
+  const line = (x0, y0, x1, y1, w, c) => { const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))); for (let i = 0; i <= n; i++) R(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, w, w, c); };
+  const shade = (x, y, w) => { g.fillStyle = "rgba(40,16,24,.3)"; for (let j = -3; j <= 3; j++) { const q = Math.round(w * Math.sqrt(1 - j * j / 12)); g.fillRect(x - q, y + j, q * 2, 1); } };
+  if (room && room.complete) g.drawImage(room, 0, 0); else R(0, 0, PW, PH, "#b9793f");
+  v.gifts.forEach((n, i) => n && sprite(GIFTPX[i], 209 + i % 6 * 8, (i < 6 ? 30 : 48) - GIFTPX[i].length));
+  if (v.away) { shade(163, 156, 17); R(148, 138, 30, 18, "#c9b68e"); R(147, 137, 30, 18, "#fff6dc"); R(151, 141, 16, 1, "#6b3f24"); R(151, 144, 21, 1, "#6b3f24"); R(151, 147, 9, 1, "#6b3f24"); R(167, 149, 4, 3, "#c2524a"); [166, 168, 170, 172].forEach((x, i) => R(x, i % 3 ? 146 : 147, 1, 2, "#c2524a")); }
+  if (h.out && cat.act !== "gone") {
+    const t = Math.floor(h.clock * 12) / 12, s = catSprite(cat, v, t), c = small("cat"), X = px(cat.x), Y = px(cat.y - cat.z), bed = cat.act === "sleep";
+    if (!bed) shade(X, px(cat.y), Math.round(19 - cat.z / 30));
+    c.cx.putImageData(new ImageData(s.data, CS, CS), 0, 0); g.drawImage(c, X - OX, Y - OY + 1);
+    if (bed && room && room.complete) g.drawImage(room, 14, 149, 72, 14, 14, 149, 72, 14);
+    if (s.mark) { const rise = s.mark === "z" ? Math.floor(t * 2) % 4 : 0; const m = GLYPH[s.mark], x = X - OX + s.hx + (s.mark === "z" ? 10 + rise * 2 : 15), y = Y - OY + s.hy - 20 - rise * 2; g.globalAlpha = .55; m.forEach((r, j) => [...r].forEach((k, i) => k !== "." && R(x + i + 1, y + j + 1, 1, 1, "#3a1d20"))); g.globalAlpha = 1; sprite(m, x, y); }
+  }
+  if (h.wand) {
+    const tx = tip.x / 3, ty = tip.y / 3, fx = f.x / 3, fy = f.y / 3;
+    line(tx * .7 + PW * .3 + 13, -4, tx, ty, 2, "#5a3320"); line(tx * .7 + PW * .3 + 13, -5, tx, ty - 1, 1, "#b57e4b");
+    const sag = Math.max(0, ROPE - Math.hypot(f.x - tip.x, f.y - tip.y)) / 5; let a = [tx, ty];
+    for (let i = 1; i <= 10; i++) { const u = i / 10, b = [tx + (fx - tx) * u, ty + (fy - ty) * u + sag * 4 * u * (1 - u)]; line(...a, ...b, 1, "#fff6dc"); a = b; }
+    const an = Math.max(-1, Math.min(1, f.vx / 900)); [[.45, "#c2524a", "#f0a09a"], [-.45, "#e0a02c", "#ffe08a"], [0, "#3f7fb5", "#a3d0ee"]].forEach(([o, c, l]) => { const q = an + o, sx = -Math.sin(q), sy = Math.cos(q); line(fx, fy, fx + sx * 12, fy + sy * 12, 3, c); line(fx + sx * 2, fy + sy * 2, fx + sx * 10, fy + sy * 10, 1, l); }); R(fx - 1, fy - 1, 4, 3, "#fff6dc");
   }
 }
 /* 猫出门后，板子屏幕上的空窝 */

@@ -38,9 +38,12 @@ h3{font-size:14px;margin:16px 0 8px;font-weight:600}
 #feats{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))!important}#feats small{display:block}
 #gifts,#feats{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;font-size:13px;text-align:center}#gifts span,#feats span{border:1px dashed var(--line);border-radius:6px;padding:6px 2px;color:var(--dim)}
 #gifts .g,#feats .g{border-style:solid;color:var(--ink)}#gifts .t1{border-color:#4a7598}#gifts .t2{border-color:#c8961e;border-width:2px;padding:5px 1px}
-#house{max-width:1080px;margin:20px auto 0;padding:0 16px}#house[hidden]{display:none}#house canvas{border-radius:12px;cursor:default}#house.wand canvas{cursor:none}#hs{font-size:16px;color:var(--ink);margin:0;flex:1 1 200px}
+#house{max-width:1080px;margin:20px auto 0;padding:0 16px}#house[hidden]{display:none}#house canvas{border-radius:0;cursor:default;border:4px solid #5a3320;box-shadow:0 0 0 4px #a86c3f,0 0 0 8px #5a3320;margin:8px 0;image-rendering:pixelated}#house.wand canvas{cursor:none}#hs{font-size:16px;color:var(--ink);margin:0;flex:1 1 200px}
 .stage .chips{justify-content:center;margin-top:12px}
 @media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}.stage{position:static}.shell{max-width:330px}}
+/* 像素风界面：方角、双层木框 */
+section{border-radius:0;border:3px solid #7b4a2b;box-shadow:inset 0 0 0 3px var(--line);padding:19px}button,textarea,input[type=color],#cal span,#gifts span,#feats span{border-radius:0!important}
+button{border-width:2px;box-shadow:inset 0 -3px 0 var(--line)}button[aria-pressed=true]{box-shadow:inset 0 -3px 0 #0003}button:active{box-shadow:none;transform:translateY(1px)}.bar{border-radius:0;border:2px solid #7b4a2b;height:14px}
 </style>
 </head>
 <body>
@@ -79,6 +82,7 @@ h3{font-size:14px;margin:16px 0 8px;font-weight:600}
 </div>
 </main>
 <script>
+/*@ROOMS@*/
 /*@HOUSE@*/
 </script>
 <script>
@@ -183,6 +187,7 @@ function live(dt){if(manual||!speed||performance.now()<hold)return;carry+=dt*spe
  show()}
 restart();
 /* ---------- 小屋 ---------- */
+const low=document.createElement("canvas");low.width=PW;low.height=PH;const rooms={};for(const k in ROOMS){rooms[k]=new Image();rooms[k].src=ROOMS[k]}
 const asleepNow=()=>!manual&&w.b_mood()===idx("asleep");
 $("goout").onclick=()=>{if(hs.out)return;if(manual||!speed)setSpeed(1);if(w.b_why()===6){$("tip").textContent="它离家出走了，先把它找回来。";return}
  houseOn=true;$("house").hidden=false;hs.enter();$("goout").disabled=true;$("tip").textContent="它去小屋了，板子上只剩空窝。";$("house").scrollIntoView({behavior:"smooth",block:"start"})};
@@ -198,9 +203,10 @@ function drawAll(dt){
  if(houseOn){const away=w.b_why()===6;hs.update(dt,{asleep:asleepNow(),away,fast:speed>=3600});
   for(const e of hs.events.splice(0)){if(e==="catch"){if(w.b_play())log("你陪它玩逗猫棒，成长值 +3");drain()}if(e==="left"){home();break}}
   if(houseOn){const[gx,gy]=hs.gaze(mx,my);w.look_at(gx,gy,.3);if(!manual&&speed)show();
-   const k=Math.min(2,devicePixelRatio||1)*hc.clientWidth/HW,cw=Math.round(HW*k),ch=Math.round(HH*k);if(cw&&hc.width!==cw){hc.width=cw;hc.height=ch}hx.setTransform(hc.width/HW,0,0,hc.height/HH,0,0);hx.imageSmoothingQuality="high";
+   const n=Math.max(1,Math.ceil((devicePixelRatio||1)*hc.clientWidth/PW-.05));if(hc.width!==PW*n){hc.width=PW*n;hc.height=PH*n}
    const gs=[];for(let i=0;i<w.g_gifts();i++)gs.push(w.g_gift(i));
-   drawHouse(hx,hs,{look:look(),face:fc,hour:stamp().h,gifts:gs,pat:look()[8],away});
+   const mood=hs.mood()||(manual?Object.keys(CN)[base]:Object.keys(CN)[w.b_mood()]);
+   drawHouse(low.getContext("2d"),hs,{look:look(),mood,gaze:[gx,gy],hour:stamp().h,gifts:gs,pat:look()[8],away,rooms});hx.imageSmoothingEnabled=false;hx.drawImage(low,0,0,hc.width,hc.height);
    $("house").classList.toggle("wand",hs.wand);$("wand").setAttribute("aria-pressed",hs.wand);$("wand").textContent=hs.wand?"放下逗猫棒":"拿起逗猫棒";
    if(!(hs.note>performance.now())){const s=(away?"它离家出走了，地上留了张字条":hs.text())+(hs.catches?`。抓到 ${hs.catches} 次`:"");if($("hs").textContent!==s)$("hs").textContent=s}}}
  if(houseOn&&w.b_why()!==6)drawNest(ctx,hs.wand,Math.max(-1,Math.min(1,(hs.f.x-hs.tip.x)/90)));else ctx.drawImage(fc,0,0)}

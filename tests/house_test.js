@@ -26,6 +26,7 @@ for (let s = 1; s <= 12; s++) {
   ok(h.events.filter(e => e === "catch").length === h.catches, "事件数");
   run(h, 25, () => [100, 60]); ok(["groom", "spent"].includes(h.cat.act), "羽毛不动就不理了 " + h.cat.act);
   run(h, 4, swing); ok(h.cat.act !== "groom", "又动起来就回来");
+  run(h, .2, null, { asleep: true }); ok(h.cat.act === "sleep" || h.mood() === "sleepy", "回窝路上是困，不是闭眼走");
   run(h, 20, null, { asleep: true }); ok(h.cat.act === "sleep" && !h.wand && h.cat.x === SPOT.bed[0], "睡觉回窝");
   run(h, 1); ok(h.cat.act !== "sleep", "醒来");
   run(h, 1, null, { away: true }); ok(h.cat.act === "gone", "离家"); run(h, 12); ok(h.cat.act !== "gone", "回家");

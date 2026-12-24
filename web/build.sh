@@ -9,6 +9,6 @@ python3 - <<'P'
 import base64
 page = open("web/page.html", encoding="utf-8").read()
 code = base64.b64encode(open("build/cat.wasm", "rb").read()).decode()
-open("web/index.html", "w", encoding="utf-8").write(page.replace("@WASM@", code).replace("/*@HOUSE@*/", open("web/house.js", encoding="utf-8").read()))
+open("web/index.html", "w", encoding="utf-8").write(page.replace("@WASM@", code).replace("/*@ROOMS@*/", "const ROOMS=" + repr({k: "data:image/png;base64," + base64.b64encode(open(f"web/art/room-{k}.png", "rb").read()).decode() for k in ("day", "dusk", "night")}) + ";").replace("/*@HOUSE@*/", open("web/house.js", encoding="utf-8").read()))
 P
 ls -l web/index.html
