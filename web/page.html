@@ -38,7 +38,7 @@ h3{font-size:14px;margin:16px 0 8px;font-weight:600}
 #feats{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))!important}#feats small{display:block}
 #gifts,#feats{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;font-size:13px;text-align:center}#gifts span,#feats span{border:1px dashed var(--line);border-radius:6px;padding:6px 2px;color:var(--dim)}
 #gifts .g,#feats .g{border-style:solid;color:var(--ink)}#gifts .t1{border-color:#4a7598}#gifts .t2{border-color:#c8961e;border-width:2px;padding:5px 1px}
-#house{max-width:1080px;margin:20px auto 0;padding:0 16px}#house[hidden]{display:none}#house canvas{border-radius:0;cursor:default;border:4px solid #5a3320;box-shadow:0 0 0 4px #a86c3f,0 0 0 8px #5a3320;margin:8px 0;image-rendering:pixelated}#house.wand canvas{cursor:none}#hs{font-size:16px;color:var(--ink);margin:0;flex:1 1 200px}
+#house{max-width:1080px;margin:20px auto 0;padding:0 16px}#house[hidden]{display:none}#house canvas{border-radius:0;cursor:default;border:4px solid #5a3320;box-shadow:0 0 0 4px #a86c3f,0 0 0 8px #5a3320;margin:8px 0;image-rendering:pixelated}#house.wand canvas{cursor:none!important}#hh{font-size:14px;opacity:.75}#hs{font-size:16px;color:var(--ink);margin:0;flex:1 1 200px}
 .stage .chips{justify-content:center;margin-top:12px}
 @media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}.stage{position:static}.shell{max-width:330px}}
 /* 像素风界面：方角、双层木框 */
@@ -47,7 +47,7 @@ button{border-width:2px;box-shadow:inset 0 -3px 0 var(--line)}button[aria-presse
 </style>
 </head>
 <body>
-<div id="house" hidden><canvas id="hc" width="960" height="540" aria-label="猫的小屋"></canvas><div class="row"><p id="hs" role="status"></p><button id="wand" aria-pressed="false">拿起逗猫棒</button><button id="home">接它回板子</button></div></div>
+<div id="house" hidden><canvas id="hc" width="960" height="540" aria-label="猫的小屋"></canvas><div class="row"><p id="hs" role="status"></p><span id="hh">家具都可以点</span><button id="wand" aria-pressed="false">拿起逗猫棒</button><button id="home">接它回板子</button></div></div>
 <main>
 <div class="stage">
 <h1>littleFE 捏脸</h1>
@@ -197,11 +197,13 @@ function setWand(on){if(on&&asleepNow()){$("hs").textContent="它睡着了，点
  if(on&&hs.cat.act==="gone")return;if(on&&(manual||speed!==1))setSpeed(1);if(on!==hs.wand)hs.setWand(on)}
 $("wand").onclick=()=>setWand(!hs.wand);
 const hat=e=>{const r=hc.getBoundingClientRect();return[(e.clientX-r.left)/r.width*HW,(e.clientY-r.top)/r.height*HH]};
-hc.onpointermove=e=>{const[x,y]=hat(e);if(e.buttons&&!hs.wand&&hs.hit(x,y)){rubH+=Math.hypot(x-mx,y-my);if(rubH>160){rubH=0;w.b_stroke();drain();show()}}mx=x;my=y;if(hs.wand)hs.aim(x,y)};
-hc.onpointerdown=e=>{[mx,my]=hat(e);hc.setPointerCapture(e.pointerId);if(hs.wand)hs.aim(mx,my);else if(hs.hit(mx,my)){w.b_stroke();drain();show()}};
+hc.onpointermove=e=>{const[x,y]=hat(e);if(e.buttons&&!hs.wand&&hs.hit(x,y)){rubH+=Math.hypot(x-mx,y-my);if(rubH>160){rubH=0;w.b_stroke();drain();show()}}mx=x;my=y;if(hs.wand)hs.aim(x,y);else{const c=hs.hit(x,y);hs.over=c||e.pointerType==="touch"?null:hs.spot(x,y);hc.style.cursor=c||hs.over?"pointer":"default"}};
+hc.onpointerleave=()=>{hs.over=null};
+hc.onpointerdown=e=>{[mx,my]=hat(e);hc.setPointerCapture(e.pointerId);if(hs.wand)hs.aim(mx,my);else if(hs.hit(mx,my)){w.b_stroke();drain();show()}
+ else{const gs=[],nm=[];for(let i=0;i<w.g_gifts();i++){gs.push(w.g_gift(i));nm.push(str(w.g_gift_name(i)))}const s=hs.poke(mx,my,gs,nm);hs.over=null;if(s){$("hs").textContent=s;hs.note=performance.now()+3500}}};
 function drawAll(dt){
  if(houseOn){const away=w.b_why()===6;hs.update(dt,{asleep:asleepNow(),away,fast:speed>=3600});
-  for(const e of hs.events.splice(0)){if(e==="catch"){if(w.b_play())log("你陪它玩逗猫棒，成长值 +3");drain()}if(e==="left"){home();break}}
+  for(const e of hs.events.splice(0)){if(e==="catch"||e==="play"){if(w.b_play())log(e==="play"?"你陪它在小屋里玩，成长值 +3":"你陪它玩逗猫棒，成长值 +3");drain()}if(e==="left"){home();break}}
   if(houseOn){const[gx,gy]=hs.gaze(mx,my);w.look_at(gx,gy,.3);if(!manual&&speed)show();
    const n=Math.max(1,Math.ceil((devicePixelRatio||1)*hc.clientWidth/PW-.05));if(hc.width!==PW*n){hc.width=PW*n;hc.height=PH*n}
    const gs=[];for(let i=0;i<w.g_gifts();i++)gs.push(w.g_gift(i));

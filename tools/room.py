@@ -1,10 +1,10 @@
 """像素风小屋的背景：python3 tools/room.py，生成 web/art/ 里的白天、傍晚、夜里三张。需要 Pillow"""
 import math,random,sys
 from PIL import Image,ImageDraw
-MODE=sys.argv[1] if len(sys.argv)>1 else "";random.seed(4)
+MODE=sys.argv[1] if len(sys.argv)>1 else "";LAMP=MODE!="dark";NAME=MODE;MODE="night" if MODE=="dark" else MODE;random.seed(4)
 if not MODE:
     import subprocess
-    for m in("day","dusk","night"): subprocess.check_call([sys.executable,__file__,m])
+    for m in("day","dusk","night","dark"): subprocess.check_call([sys.executable,__file__,m])
     sys.exit()
 H=lambda c:tuple(int(c[i:i+2],16) for i in(1,3,5))+(255,)
 W,Ht=320,180;im=Image.new('RGBA',(W,Ht));d=ImageDraw.Draw(im);px=im.load()
@@ -170,6 +170,7 @@ YyyyyyyyyyyyyoyyyyyyY
 DC={'a':'#e8841f','b':'#f6a02c','c':'#f9b53a','Y':'#ffe890','y':'#fbcb48','o':'#d8952a','w':'#fffdf8','W':'#d3ccd0','k':'#33283a','r':'#d2483f','s':'#fcd9c2','S':'#e9ae92','p':'#f49a8c','M':'#b5624f','e':'#2c3644','h':'#ffffff','n':'#3b4252'}
 on=lambda x,y:0<=y<len(DOLL) and 0<=x<21 and DOLL[y][x]!='.'
 for x in range(5,20): D(240+x,73,'#7d7882')
+bare=im.copy() # 玩偶单独存一张，网页里可以晃它
 for y in range(-1,len(DOLL)):
     for x in range(-1,22):
         if on(x,y): D(241+x,41+y,DC[DOLL[y][x]])
@@ -206,25 +207,33 @@ for dx,dy,n in((-1,-.7,13),(1,-.7,13),(-.6,-1.1,17),(.6,-1.1,17),(-.2,-1.3,19),(
 shadow(177,93,25,6);R(179,77,20,4,'#6e3524');R(180,77,18,3,'#d97e52');R(180,77,18,1,'#f0a272')
 for i in range(15): w=16-i//4*1;R(189-w//2,81+i,w,1,'#c06a45');R(189-w//2,81+i,3,1,'#dd8b60');R(189+w//2-3,81+i,3,1,'#934a30')
 # 食盆、毛线球
-shadow(211,104,23,8);R(214,100,17,7,'#33506f');R(215,100,15,5,'#5b86b5');R(215,100,15,1,'#a3c4e0');R(217,99,11,2,'#8a5a35');[D(x,98,'#b07c4a') for x in(218,221,224,226)]
-shadow(236,164,14,5);oval(243,162,5,5,lambda q,x,y:'#6b4a7d' if q>.85 else '#c09ad0' if (x+y)%4==0 or y<-3 else '#9a74ae')
-[D(248+i,166+(i%4>1),'#9a74ae') for i in range(14)]
+shadow(211,104,23,8);R(214,100,17,7,'#33506f');R(215,100,15,5,'#5b86b5');R(215,100,15,1,'#a3c4e0');
 
 # 傍晚偏橙，夜里偏蓝；夜里冰箱上的小灯照亮一圈
 win=lambda x,y:135<=x<187 and 16<=y<54
+K={'day':(1,1,1),'dusk':(1.0,.84,.74),'night':(.42,.45,.68)}[MODE]
+def tint(x,y,p):
+    q=((x-26)/112)**2+((y-20)/98)**2;g=max(0,1-q) if MODE=='night' and LAMP else 0;g=round(g*5+((x+y)%2)*.45)/5 if g else 0
+    return tuple(min(255,int(p[i]*(K[i]+(1.02,.86,.5)[i]*.72*g))) for i in range(3))+(255,)
+bp=bare.load()
 if MODE!='day':
-    k=(1.0,.84,.74) if MODE=='dusk' else (.42,.45,.68)
     for y in range(Ht):
         for x in range(W):
-            p=px[x,y];q=((x-26)/112)**2+((y-20)/98)**2;g=max(0,1-q) if MODE=='night' else 0;g=round(g*5+((x+y)%2)*.45)/5 if g else 0
+            p=px[x,y]
             if win(x,y) and MODE=='night' and y<40 and p[2]>p[1]: continue
             if win(x,y) and MODE=='dusk' and y<44: continue
-            px[x,y]=tuple(min(255,int(p[i]*(k[i]+(1.02,.86,.5)[i]*.72*g))) for i in range(3))+(255,)
-if MODE=='night':
-    SC()
+            px[x,y]=tint(x,y,p)
+doll=Image.new('RGBA',(25,36));dp=doll.load() # 左上角在房间的 (239,39)
+for y in range(-1,len(DOLL)):
+    for x in range(-1,22):
+        if on(x,y) or any(on(x+a,y+b) for a,b in((1,0),(-1,0),(0,1),(0,-1))):
+            X,Y=241+x,41+y;dp[X-239,Y-39]=px[X,Y];px[X,Y]=tint(X,Y,bp[X,Y])
+if MODE=='night': SC()
+if MODE=='night' and LAMP:
     R(20,18,12,1,'#fff6c8');R(21,14,10,4,'#ffe08a');R(23,11,6,3,'#ffd060');R(25,19,2,7,'#8d5a30');R(22,26,8,1,'#6b3f24')
 else:
     R(21,14,10,5,'#c98d4f');R(23,11,6,3,'#d9a466');R(25,19,2,7,'#8d5a30');R(22,26,8,1,'#6b3f24')
 import os
 o=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','web','art');os.makedirs(o,exist_ok=True)
-im.convert('RGB').quantize(255,dither=0).save(os.path.join(o,f'room-{MODE}.png'),optimize=True)
+im.convert('RGB').quantize(255,dither=0).save(os.path.join(o,f'room-{NAME}.png'),optimize=True)
+doll.save(os.path.join(o,f'doll-{NAME}.png'),optimize=True)

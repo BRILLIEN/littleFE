@@ -1,4 +1,4 @@
-const { makeHouse, HW, PLANE, ROPE, SPOT } = require("../web/house.js");
+const { makeHouse, HW, PLANE, ROPE, SPOT, HOT } = require("../web/house.js");
 let n = 0, fails = 0;
 const ok = (x, m) => { n++; if (!x && fails++ < 15) console.log("FAIL", m, new Error().stack.split("\n")[2].trim()); };
 const rng = s => () => ((s = s * 48271 % 2147483647) / 2147483647);
@@ -32,6 +32,25 @@ for (let s = 1; s <= 12; s++) {
   run(h, 1, null, { away: true }); ok(h.cat.act === "gone", "离家"); run(h, 12); ok(h.cat.act !== "gone", "回家");
   h.setWand(true); h.leave(); run(h, 12); ok(!h.out && !h.wand && h.events.includes("left"), "接回板子");
 }
+/* 家具：每样都点一遍，猫要过来做对应的事，最后能下来 */
+const WANT = { window: "gaze", tv: "tv", fridge: "treat", shelf: "peek", gift: "bat", doll: "cuddle", plant: "bat", bowl: "eat", tree: "lounge", post: "scratch", bed: "nap", yarn: "chase", floor: "sit" };
+const HIGH = ["window", "doll", "tree"], gifts = Array(12).fill(1), names = Array(12).fill("松果");
+const at = k => { const s = HOT.find(s => s[0] === k); return s && [(s[1] + s[3] / 2) * 3, (s[2] + s[4] / 2) * 3]; };
+for (let s = 1; s <= 6; s++) for (const [k, want] of Object.entries(WANT)) {
+  const h = makeHouse(rng(s * 7907)); h.enter(); run(h, 3 + s * 2.3);
+  const p = k === "yarn" ? [h.room.yarn.x, h.room.yarn.y] : k === "floor" ? [600, 400] : at(k); h.room.tv = 3;
+  ok(h.spot(...p)[0] === k, "点到 " + k); ok(h.poke(...p, gifts, names).length > 3, "有说明 " + k);
+  const seen = run(h, k === "yarn" ? 1 : 5.5); ok(seen.has(want), `点 ${k} 应该 ${want}：` + [...seen]);
+  if (HIGH.includes(k)) { ok(h.cat.perch && h.cat.z > 60, "跳上去了 " + k); h.setWand(true); run(h, 2, swing); ok(!h.cat.perch, "拿起逗猫棒就下来"); h.setWand(false); }
+  for (let i = 0; i < 6; i++) { h.poke(rng(s * 31 + i)() * 0 + 100 + i * 140, 60 + i * 70, gifts, names); run(h, .7); } /* 乱点 */
+  run(h, 12, null, { asleep: true }); ok(h.cat.act === "sleep" && h.cat.z === 0 && !h.cat.perch, "困了会下来回窝 " + k + h.cat.act);
+  h.poke(...at("doll")); h.poke(...at("fridge")); run(h, 2, null, { asleep: true }); ok(h.cat.act === "sleep" && h.room.treats < 3, "睡着时点家具不会吵醒");
+  run(h, 1); h.poke(...at("tree")); run(h, 2.5); h.leave(); run(h, 14); ok(!h.out, "从高处也能接回去");
+}
+{ const h = makeHouse(rng(5)); h.enter(); run(h, 8); ok(h.poke(...at("gift"), Array(12).fill(0), names).includes("空着"), "空格子"); h.setWand(true); h.poke(...at("tree")); ok(h.cat.act === "watch", "玩逗猫棒时不分心"); h.setWand(false);
+  for (let i = 0; i < 4; i++) { h.poke(...at("fridge")); run(h, 6); } ok(h.poke(...at("fridge")).includes("够了"), "小鱼干有限量");
+  h.room.food = 0; h.poke(...at("bowl")); ok(h.room.food === 3, "添粮"); const y = h.room.yarn; for (let i = 0; i < 20; i++) { h.poke(y.x - 3, y.y); run(h, 1); ok(y.x >= 40 && y.x <= HW - 40 && y.y >= 345 && y.y <= 515, "毛线球不出界"); }
+  const seen = run(h, 600); ok(["gaze", "lounge", "cuddle", "tv", "chase", "bat", "hop"].every(a => seen.has(a)), "自己也会用家具 " + [...seen]); ok(seen.has("empty"), "碗会空"); }
 /* 羽毛贴地慢慢拖：该很好抓。一直甩很快很高：容易扑空，会赌气 */
 let easy = 0, sulk = false;
 for (let s = 1; s <= 8; s++) {
